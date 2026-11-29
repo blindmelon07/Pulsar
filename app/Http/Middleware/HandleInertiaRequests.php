@@ -2,8 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Permission;
+use App\Enums\Role;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Spatie\Permission\Models\Permission as PermissionModel;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -35,12 +39,35 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        /** @var User|null $user */
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user?->only(['id', 'name', 'email']),
+                'roles' => fn (): array => $user?->getRoleNames()->all() ?? [],
+                'permissions' => fn (): array => $this->permissionsFor($user),
             ],
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function permissionsFor(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        if ($user->hasRole(Role::Admin->value)) {
+            return Permission::values();
+        }
+
+        return array_values($user->getAllPermissions()
+            ->map(fn (PermissionModel $permission): string => $permission->name)
+            ->all());
     }
 }

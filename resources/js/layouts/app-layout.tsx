@@ -1,0 +1,285 @@
+import { Link, usePage } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    Boxes,
+    Building2,
+    ClipboardList,
+    LayoutDashboard,
+    LogOut,
+    Menu,
+    Package,
+    Ruler,
+    ShieldCheck,
+    Tags,
+    Truck,
+    Users,
+    UserCog,
+    Warehouse,
+    X,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { Toaster } from '@/components/toaster';
+import { useCan } from '@/hooks/use-can';
+import { cn } from '@/lib/utils';
+import { index as categoriesIndex } from '@/routes/categories';
+import { index as customersIndex } from '@/routes/customers';
+import { dashboard, logout } from '@/routes';
+import { index as productsIndex } from '@/routes/products';
+import { index as rolesIndex } from '@/routes/roles';
+import { index as stockIndex } from '@/routes/stock';
+import { create as stockAdjustCreate } from '@/routes/stock-adjustments';
+import { index as stockMovementsIndex } from '@/routes/stock-movements';
+import { index as suppliersIndex } from '@/routes/suppliers';
+import { index as unitsIndex } from '@/routes/units';
+import { index as usersIndex } from '@/routes/users';
+import { index as warehousesIndex } from '@/routes/warehouses';
+
+type NavItem = {
+    label: string;
+    href: string;
+    icon: LucideIcon;
+    permission?: string;
+};
+
+type NavSection = { title: string; items: NavItem[] };
+
+const sections: NavSection[] = [
+    {
+        title: 'Overview',
+        items: [
+            {
+                label: 'Dashboard',
+                href: dashboard.url(),
+                icon: LayoutDashboard,
+            },
+        ],
+    },
+    {
+        title: 'Catalog',
+        items: [
+            {
+                label: 'Products',
+                href: productsIndex.url(),
+                icon: Package,
+                permission: 'products.view',
+            },
+            {
+                label: 'Categories',
+                href: categoriesIndex.url(),
+                icon: Tags,
+                permission: 'products.manage',
+            },
+            {
+                label: 'Units',
+                href: unitsIndex.url(),
+                icon: Ruler,
+                permission: 'products.manage',
+            },
+        ],
+    },
+    {
+        title: 'Inventory',
+        items: [
+            {
+                label: 'Stock levels',
+                href: stockIndex.url(),
+                icon: Boxes,
+                permission: 'stock.view',
+            },
+            {
+                label: 'Adjust stock',
+                href: stockAdjustCreate.url(),
+                icon: ClipboardList,
+                permission: 'stock.adjust',
+            },
+            {
+                label: 'Movements',
+                href: stockMovementsIndex.url(),
+                icon: ArrowLeftRight,
+                permission: 'stock.view',
+            },
+            {
+                label: 'Warehouses',
+                href: warehousesIndex.url(),
+                icon: Warehouse,
+                permission: 'warehouses.manage',
+            },
+        ],
+    },
+    {
+        title: 'Parties',
+        items: [
+            {
+                label: 'Customers',
+                href: customersIndex.url(),
+                icon: Building2,
+                permission: 'customers.view',
+            },
+            {
+                label: 'Suppliers',
+                href: suppliersIndex.url(),
+                icon: Truck,
+                permission: 'suppliers.view',
+            },
+        ],
+    },
+    {
+        title: 'Administration',
+        items: [
+            {
+                label: 'Users',
+                href: usersIndex.url(),
+                icon: Users,
+                permission: 'users.manage',
+            },
+            {
+                label: 'Roles',
+                href: rolesIndex.url(),
+                icon: ShieldCheck,
+                permission: 'roles.manage',
+            },
+        ],
+    },
+];
+
+function isActive(currentUrl: string, href: string): boolean {
+    const path = currentUrl.split('?')[0];
+
+    return path === href || path.startsWith(`${href}/`);
+}
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+    const page = usePage();
+    const { auth, name } = page.props;
+    const can = useCan();
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    const visibleSections = sections
+        .map((section) => ({
+            ...section,
+            items: section.items.filter(
+                (item) => !item.permission || can(item.permission),
+            ),
+        }))
+        .filter((section) => section.items.length > 0);
+
+    // The most specific matching link wins, so /stock/movements does not also highlight /stock.
+    const activeHref = visibleSections
+        .flatMap((section) => section.items)
+        .filter((item) => isActive(page.url, item.href))
+        .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+    const sidebar = (
+        <div className="flex h-full flex-col bg-sidebar text-slate-300">
+            <div className="flex h-16 items-center gap-2.5 px-5">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-white">
+                    P
+                </div>
+                <span className="text-base font-semibold text-white">
+                    {name}
+                </span>
+            </div>
+            <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+                {visibleSections.map((section) => (
+                    <div key={section.title}>
+                        <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                            {section.title}
+                        </p>
+                        <ul className="space-y-0.5">
+                            {section.items.map((item) => (
+                                <li key={item.href}>
+                                    <Link
+                                        href={item.href}
+                                        prefetch
+                                        onClick={() => setMobileOpen(false)}
+                                        className={cn(
+                                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
+                                            item.href === activeHref
+                                                ? 'bg-sidebar-active font-medium text-white'
+                                                : 'hover:bg-sidebar-hover hover:text-white',
+                                        )}
+                                    >
+                                        <item.icon className="size-4 shrink-0" />
+                                        {item.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ))}
+            </nav>
+            <div className="border-t border-white/10 p-3">
+                <div className="flex items-center gap-3 rounded-lg px-3 py-2">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-white">
+                        <UserCog className="size-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-white">
+                            {auth.user?.name}
+                        </p>
+                        <p className="truncate text-xs text-slate-400 capitalize">
+                            {auth.roles.join(', ') || 'No role'}
+                        </p>
+                    </div>
+                    <Link
+                        href={logout.url()}
+                        method="post"
+                        as="button"
+                        aria-label="Sign out"
+                        className="rounded-md p-1.5 text-slate-400 hover:bg-sidebar-hover hover:text-white"
+                    >
+                        <LogOut className="size-4" />
+                    </Link>
+                </div>
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="min-h-screen">
+            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
+                {sidebar}
+            </aside>
+
+            {mobileOpen && (
+                <div className="fixed inset-0 z-40 lg:hidden">
+                    <div
+                        className="absolute inset-0 bg-slate-900/50"
+                        onClick={() => setMobileOpen(false)}
+                    />
+                    <aside className="absolute inset-y-0 left-0 w-64">
+                        {sidebar}
+                        <button
+                            type="button"
+                            aria-label="Close menu"
+                            onClick={() => setMobileOpen(false)}
+                            className="absolute top-4 -right-11 rounded-md bg-white p-1.5 text-slate-700"
+                        >
+                            <X className="size-5" />
+                        </button>
+                    </aside>
+                </div>
+            )}
+
+            <div className="lg:pl-64">
+                <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+                    <button
+                        type="button"
+                        aria-label="Open menu"
+                        onClick={() => setMobileOpen(true)}
+                        className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100"
+                    >
+                        <Menu className="size-5" />
+                    </button>
+                    <span className="font-semibold">Pulsar POS</span>
+                </header>
+                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                    {children}
+                </main>
+            </div>
+            <Toaster />
+        </div>
+    );
+}

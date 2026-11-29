@@ -24,7 +24,7 @@ class ProductFactory extends Factory
         return [
             'sku' => fake()->unique()->bothify('SKU-#####'),
             'barcode' => fake()->unique()->ean13(),
-            'name' => ucwords(fake()->words(3, true)),
+            'name' => ucwords(fake()->word().' '.fake()->word().' '.fake()->word()),
             'description' => fake()->optional()->sentence(),
             'category_id' => Category::factory(),
             'unit_id' => Unit::factory(),

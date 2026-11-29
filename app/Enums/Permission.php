@@ -18,6 +18,15 @@ enum Permission: string
     case WarehousesManage = 'warehouses.manage';
     case StockView = 'stock.view';
     case StockAdjust = 'stock.adjust';
+    case PosUse = 'pos.use';
+    case RegistersManage = 'registers.manage';
+    case SalesView = 'sales.view';
+    case SalesPayments = 'sales.payments';
+    case SalesReturn = 'sales.return';
+    case SalesVoidApprove = 'sales.void.approve';
+    case SalesDiscountOverride = 'sales.discount.override';
+    case QuotationsManage = 'quotations.manage';
+    case QuotationsApprove = 'quotations.approve';
 
     public function label(): string
     {
@@ -33,12 +42,25 @@ enum Permission: string
             self::WarehousesManage => 'Manage warehouses',
             self::StockView => 'View stock and movements',
             self::StockAdjust => 'Adjust stock',
+            self::PosUse => 'Use the POS, open and close own register session, request voids',
+            self::RegistersManage => 'Manage registers and review all sessions',
+            self::SalesView => 'View sales',
+            self::SalesPayments => 'Record payments on sales',
+            self::SalesReturn => 'Process returns and refunds',
+            self::SalesVoidApprove => 'Approve void requests',
+            self::SalesDiscountOverride => 'Approve discounts above the cashier limit',
+            self::QuotationsManage => 'Create and edit quotations',
+            self::QuotationsApprove => 'Approve quotations',
         };
     }
 
     public function group(): string
     {
-        return ucfirst(explode('.', $this->value)[0]);
+        return match ($this) {
+            self::PosUse, self::RegistersManage => 'POS',
+            self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDiscountOverride => 'Sales',
+            default => ucfirst(explode('.', $this->value)[0]),
+        };
     }
 
     /**

@@ -1,0 +1,492 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
+use App\Enums\RefundMode;
+use App\Enums\SaleStatus;
+use App\Enums\StockMovementType;
+use App\Enums\VoidRequestStatus;
+use App\Exceptions\InsufficientStockException;
+use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\Quotation;
+use App\Models\RegisterSession;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleReturn;
+use App\Models\User;
+use App\Models\VoidRequest;
+use App\Models\Warehouse;
+use App\Support\Money;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Creates sales and handles everything that changes their money afterwards: payments, returns and voids.
+ *
+ * @phpstan-import-type CartItem from CartPricing
+ * @phpstan-import-type Adjustments from CartPricing
+ * @phpstan-import-type PricedCart from CartPricing
+ *
+ * @phpstan-type TenderedPayment array{method: string, amount: string|int|float, reference?: string|null}
+ * @phpstan-type Override array{email?: string|null, password?: string|null}
+ */
+class SaleService
+{
+    public function __construct(
+        private CartPricing $pricing,
+        private StockLedger $ledger,
+        private DocumentNumber $numbers,
+        private RegisterSessionService $sessions,
+    ) {}
+
+    /**
+     * Ring up a sale: price the cart, take stock out, record payments and work out change and balance.
+     *
+     * Cash may exceed what is owed (the excess is change); other methods may not.
+     * Anything left unpaid is charged to the customer's account, which walk-in sales cannot do.
+     *
+     * @param  array{customer_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
+     *
+     * @throws ValidationException
+     */
+    public function create(array $data, User $cashier, Warehouse $warehouse, ?RegisterSession $session = null, ?Quotation $quotation = null): Sale
+    {
+        $cart = $this->pricing->price($data['items'], $data, trustItemPrices: $quotation !== null);
+        $approver = $quotation === null ? $this->discountApprover($cart, $cashier, $data['override'] ?? null) : null;
+        $customer = isset($data['customer_id']) ? Customer::query()->find($data['customer_id']) : null;
+
+        if ($cart['lines'] === []) {
+            throw ValidationException::withMessages(['items' => 'Add at least one item.']);
+        }
+
+        return DB::transaction(function () use ($data, $cart, $cashier, $warehouse, $session, $quotation, $customer, $approver): Sale {
+            $priorPayments = $quotation ? $this->sumCents($quotation->payments()->pluck('amount')->all()) : 0;
+            $tender = $this->splitTender($data['payments'] ?? [], $cart['amount_due'] - $priorPayments);
+            $paid = $priorPayments + $tender['applied'];
+            $balance = $cart['amount_due'] - $paid;
+
+            if ($balance > 0) {
+                $this->ensureCanCharge($customer, $balance);
+            }
+
+            $sale = Sale::query()->create([
+                'number' => $this->numbers->next('sale'),
+                'customer_id' => $customer?->id,
+                'warehouse_id' => $warehouse->id,
+                'register_session_id' => $session?->id,
+                'quotation_id' => $quotation?->id,
+                'user_id' => $cashier->id,
+                'sold_at' => now(),
+                'status' => SaleStatus::Completed,
+                'reference_number' => $data['reference_number'] ?? null,
+                'subtotal' => Money::fromCents($cart['subtotal']),
+                'discount_total' => Money::fromCents($cart['discount_total']),
+                'order_discount_type' => $cart['order_discount_type'],
+                'order_discount_value' => Money::fromCents($cart['order_discount_value']),
+                'discount_approved_by' => $approver?->id,
+                'delivery_fee' => Money::fromCents($cart['delivery_fee']),
+                'surcharge' => Money::fromCents($cart['surcharge']),
+                'total' => Money::fromCents($cart['total']),
+                'withholding_tax' => Money::fromCents($cart['withholding_tax']),
+                'amount_due' => Money::fromCents($cart['amount_due']),
+                'amount_paid' => Money::fromCents($paid),
+                'balance' => Money::fromCents($balance),
+                'payment_status' => PaymentStatus::fromAmounts($cart['amount_due'], $paid),
+                'cash_tendered' => $tender['cash_tendered'] > 0 ? Money::fromCents($tender['cash_tendered']) : null,
+                'change_given' => Money::fromCents($tender['change']),
+                'due_date' => $balance > 0 ? now()->addDays($customer->payment_terms_days ?? 0)->toDateString() : null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            foreach ($cart['lines'] as $index => $line) {
+                $sale->items()->create([
+                    'product_id' => $line['product']->id,
+                    'product_unit_id' => $line['product_unit_id'],
+                    'unit_name' => $line['unit_name'],
+                    'conversion_factor' => $line['conversion_factor'],
+                    'quantity' => $line['quantity'],
+                    'base_quantity' => $line['base_quantity'],
+                    'unit_price' => Money::fromCents($line['unit_price']),
+                    'unit_cost' => Money::fromCents($line['unit_cost']),
+                    'discount_type' => $line['discount_type'],
+                    'discount_value' => Money::fromCents($line['discount_value']),
+                    'discount_amount' => Money::fromCents($line['discount_amount']),
+                    'line_total' => Money::fromCents($line['line_total']),
+                ]);
+
+                try {
+                    $this->ledger->record($warehouse, $line['product'], StockMovementType::Sale, $line['base_quantity'], "Sale {$sale->number}", $cashier, $sale, Money::fromCents((int) round($line['unit_cost'] / (float) $line['conversion_factor'])));
+                } catch (InsufficientStockException $exception) {
+                    throw ValidationException::withMessages(["items.{$index}.quantity" => $exception->getMessage()]);
+                }
+            }
+
+            foreach ($tender['rows'] as $row) {
+                $sale->payments()->create([...$row, 'register_session_id' => $session?->id, 'user_id' => $cashier->id, 'paid_at' => now()]);
+            }
+
+            $quotation?->payments()->update(['payable_type' => $sale->getMorphClass(), 'payable_id' => $sale->id]);
+
+            return $sale;
+        });
+    }
+
+    /**
+     * Record money received later against a sale's balance (e.g. a customer settling a charge).
+     */
+    public function recordPayment(Sale $sale, PaymentMethod $method, string|int|float $amount, ?string $reference, User $user, ?RegisterSession $session): Payment
+    {
+        $this->ensureCompleted($sale);
+        $cents = Money::toCents($amount);
+
+        if ($cents <= 0) {
+            throw ValidationException::withMessages(['amount' => 'The amount must be greater than zero.']);
+        }
+
+        if ($cents > Money::toCents($sale->balance)) {
+            throw ValidationException::withMessages(['amount' => 'The amount is more than the balance of '.Money::fromCents(Money::toCents($sale->balance)).'.']);
+        }
+
+        return DB::transaction(function () use ($sale, $method, $cents, $reference, $user, $session): Payment {
+            $payment = $sale->payments()->create([
+                'method' => $method,
+                'amount' => Money::fromCents($cents),
+                'reference' => $reference,
+                'register_session_id' => $session?->id,
+                'user_id' => $user->id,
+                'paid_at' => now(),
+            ]);
+
+            $this->refreshTotals($sale);
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Take items back: stock returns to the sale's warehouse and the value is refunded or credited.
+     *
+     * Each line is refunded at what the customer actually paid for it, so line and order discounts are honoured.
+     *
+     * @param  list<array{sale_item_id: int, quantity: string|int|float}>  $items
+     */
+    public function processReturn(Sale $sale, array $items, RefundMode $mode, string $reason, User $user, ?RegisterSession $session): SaleReturn
+    {
+        $this->ensureCompleted($sale);
+
+        return DB::transaction(function () use ($sale, $items, $mode, $reason, $user, $session): SaleReturn {
+            /** @var \Illuminate\Database\Eloquent\Collection<int, SaleItem> $saleItems */
+            $saleItems = $sale->items()->with('product')->lockForUpdate()->get()->keyBy('id');
+            $orderFactor = $this->orderDiscountFactor($sale);
+            $lines = [];
+            $totalCents = 0;
+
+            foreach (array_values($items) as $index => $item) {
+                /** @var SaleItem|null $saleItem */
+                $saleItem = $saleItems->get($item['sale_item_id']);
+                $quantity = round((float) $item['quantity'], 3);
+
+                if ($saleItem === null) {
+                    throw ValidationException::withMessages(["items.{$index}.sale_item_id" => 'This item is not on the sale.']);
+                }
+
+                if ($quantity <= 0 || $quantity > $saleItem->returnableQuantity()) {
+                    throw ValidationException::withMessages(["items.{$index}.quantity" => "You can return at most {$saleItem->returnableQuantity()} {$saleItem->unit_name}."]);
+                }
+
+                $lineShare = Money::toCents($saleItem->line_total) * $quantity / (float) $saleItem->quantity;
+                $amount = (int) round($lineShare * $orderFactor);
+                $totalCents += $amount;
+                $lines[] = ['item' => $saleItem, 'quantity' => $quantity, 'amount' => $amount];
+            }
+
+            $this->ensureRefundable($sale, $mode, $totalCents);
+
+            $return = SaleReturn::query()->create([
+                'number' => $this->numbers->next('sale_return'),
+                'sale_id' => $sale->id,
+                'user_id' => $user->id,
+                'refund_mode' => $mode,
+                'total' => Money::fromCents($totalCents),
+                'reason' => $reason,
+            ]);
+
+            foreach ($lines as $line) {
+                $saleItem = $line['item'];
+                $return->items()->create([
+                    'sale_item_id' => $saleItem->id,
+                    'quantity' => number_format($line['quantity'], 3, '.', ''),
+                    'amount' => Money::fromCents($line['amount']),
+                ]);
+                $saleItem->update(['returned_quantity' => number_format((float) $saleItem->returned_quantity + $line['quantity'], 3, '.', '')]);
+                $this->ledger->record($sale->warehouse, $saleItem->product, StockMovementType::SaleReturn, $line['quantity'] * (float) $saleItem->conversion_factor, "Return {$return->number} for {$sale->number}", $user, $return);
+            }
+
+            $method = $mode->paymentMethod();
+
+            if ($method !== null && $totalCents > 0) {
+                $sale->payments()->create([
+                    'method' => $method,
+                    'amount' => Money::fromCents(-$totalCents),
+                    'notes' => "Refund for return {$return->number}",
+                    'register_session_id' => $session?->id,
+                    'user_id' => $user->id,
+                    'paid_at' => now(),
+                ]);
+            }
+
+            $sale->update(['returned_total' => Money::fromCents(Money::toCents($sale->returned_total) + $totalCents)]);
+            $this->refreshTotals($sale);
+
+            return $return;
+        });
+    }
+
+    public function requestVoid(Sale $sale, User $user, string $reason): VoidRequest
+    {
+        $this->ensureCompleted($sale);
+
+        if ($sale->voidRequests()->where('status', VoidRequestStatus::Pending)->exists()) {
+            throw ValidationException::withMessages(['reason' => 'A void request for this sale is already waiting for approval.']);
+        }
+
+        return $sale->voidRequests()->create([
+            'requested_by' => $user->id,
+            'reason' => $reason,
+            'status' => VoidRequestStatus::Pending,
+        ]);
+    }
+
+    /**
+     * Void the sale: put back every item not yet returned and refund what was paid, method by method.
+     */
+    public function approveVoid(VoidRequest $request, User $approver, ?string $notes = null): Sale
+    {
+        $this->ensurePending($request);
+        $sale = $request->sale;
+        $this->ensureCompleted($sale);
+        $session = $this->sessions->currentFor($approver);
+
+        return DB::transaction(function () use ($request, $approver, $notes, $sale, $session): Sale {
+            foreach ($sale->items()->with('product')->get() as $item) {
+                $remaining = ((float) $item->quantity - (float) $item->returned_quantity) * (float) $item->conversion_factor;
+
+                if ($remaining > 0) {
+                    $this->ledger->record($sale->warehouse, $item->product, StockMovementType::SaleReturn, $remaining, "Void of {$sale->number}", $approver, $sale);
+                }
+            }
+
+            $netByMethod = $sale->payments()->get(['method', 'amount'])
+                ->groupBy(fn (Payment $payment): string => $payment->method->value)
+                ->map(fn ($payments): int => $this->sumCents($payments->pluck('amount')->all()));
+
+            foreach ($netByMethod as $method => $net) {
+                if ($net > 0) {
+                    $sale->payments()->create([
+                        'method' => $method,
+                        'amount' => Money::fromCents(-$net),
+                        'notes' => "Refund for void of {$sale->number}",
+                        'register_session_id' => $session?->id,
+                        'user_id' => $approver->id,
+                        'paid_at' => now(),
+                    ]);
+                }
+            }
+
+            $request->update([
+                'status' => VoidRequestStatus::Approved,
+                'reviewed_by' => $approver->id,
+                'reviewed_at' => now(),
+                'review_notes' => $notes,
+            ]);
+
+            $sale->update([
+                'status' => SaleStatus::Voided,
+                'voided_at' => now(),
+                'void_reason' => $request->reason,
+                'amount_paid' => '0.00',
+                'balance' => '0.00',
+            ]);
+
+            return $sale;
+        });
+    }
+
+    public function rejectVoid(VoidRequest $request, User $reviewer, ?string $notes = null): VoidRequest
+    {
+        $this->ensurePending($request);
+
+        $request->update([
+            'status' => VoidRequestStatus::Rejected,
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+            'review_notes' => $notes,
+        ]);
+
+        return $request;
+    }
+
+    /**
+     * Recompute paid amount, balance and payment status from the payment rows.
+     */
+    public function refreshTotals(Sale $sale): void
+    {
+        $paid = $this->sumCents($sale->payments()->pluck('amount')->all());
+        $owed = Money::toCents($sale->amount_due) - Money::toCents($sale->returned_total);
+
+        $sale->update([
+            'amount_paid' => Money::fromCents($paid),
+            'balance' => Money::fromCents(max(0, $owed - $paid)),
+            'payment_status' => PaymentStatus::fromAmounts($owed, $paid),
+        ]);
+    }
+
+    /**
+     * Returns null when no override is needed; otherwise the manager who approved the discount.
+     *
+     * @param  PricedCart  $cart
+     * @param  Override|null  $override
+     */
+    private function discountApprover(array $cart, User $cashier, ?array $override): ?User
+    {
+        $limit = (float) config('pulsar.pos.max_discount_percent');
+
+        if ($this->pricing->discountPercent($cart) <= $limit || $cashier->can('sales.discount.override')) {
+            return null;
+        }
+
+        $approver = User::query()->where('email', $override['email'] ?? '')->where('is_active', true)->first();
+
+        if ($approver === null || ! Hash::check((string) ($override['password'] ?? ''), $approver->password) || ! $approver->can('sales.discount.override')) {
+            throw ValidationException::withMessages([
+                'override' => "Discounts above {$limit}% need approval from a manager. Enter their email and password.",
+            ]);
+        }
+
+        return $approver;
+    }
+
+    /**
+     * @param  list<TenderedPayment>  $payments
+     * @return array{rows: list<array{method: PaymentMethod, amount: string, reference: string|null}>, applied: int, cash_tendered: int, change: int}
+     */
+    private function splitTender(array $payments, int $owed): array
+    {
+        $cash = 0;
+        $nonCash = 0;
+        $rows = [];
+
+        foreach (array_values($payments) as $index => $payment) {
+            $method = PaymentMethod::from($payment['method']);
+            $cents = Money::toCents($payment['amount']);
+
+            if ($cents <= 0) {
+                continue;
+            }
+
+            if ($method->requiresReference() && empty($payment['reference'])) {
+                throw ValidationException::withMessages(["payments.{$index}.reference" => "Enter the {$method->label()} reference."]);
+            }
+
+            if ($method === PaymentMethod::Cash) {
+                $cash += $cents;
+            } else {
+                $nonCash += $cents;
+                $rows[] = ['method' => $method, 'amount' => Money::fromCents($cents), 'reference' => $payment['reference'] ?? null];
+            }
+        }
+
+        if ($nonCash > $owed) {
+            throw ValidationException::withMessages(['payments' => 'Non-cash payments are more than the amount due. Only cash can be given change.']);
+        }
+
+        $appliedCash = min($cash, $owed - $nonCash);
+
+        if ($appliedCash > 0) {
+            $rows[] = ['method' => PaymentMethod::Cash, 'amount' => Money::fromCents($appliedCash), 'reference' => null];
+        }
+
+        return [
+            'rows' => $rows,
+            'applied' => $nonCash + $appliedCash,
+            'cash_tendered' => $cash,
+            'change' => $cash - $appliedCash,
+        ];
+    }
+
+    private function ensureCanCharge(?Customer $customer, int $balance): void
+    {
+        if ($customer === null) {
+            throw ValidationException::withMessages(['payments' => 'Walk-in sales must be paid in full. Choose a customer to charge the balance to their account.']);
+        }
+
+        $limit = Money::toCents($customer->credit_limit);
+
+        if ($limit === 0) {
+            return;
+        }
+
+        $outstanding = $this->sumCents(Sale::query()->outstanding()->where('customer_id', $customer->id)->pluck('balance')->all());
+
+        if ($outstanding + $balance > $limit) {
+            throw ValidationException::withMessages([
+                'customer_id' => sprintf(
+                    '%s would go over their credit limit of %s (current balance %s).',
+                    $customer->name,
+                    Money::fromCents($limit),
+                    Money::fromCents($outstanding),
+                ),
+            ]);
+        }
+    }
+
+    /**
+     * Share of each line total the customer kept paying after the order-level discount.
+     * E.g. lines worth 1,000 with a 100 order discount → every line is refunded at 90%.
+     */
+    private function orderDiscountFactor(Sale $sale): float
+    {
+        $lineDiscounts = $this->sumCents($sale->items()->pluck('discount_amount')->all());
+        $lineTotals = Money::toCents($sale->subtotal) - $lineDiscounts;
+        $orderDiscount = Money::toCents($sale->discount_total) - $lineDiscounts;
+
+        return $lineTotals > 0 ? ($lineTotals - $orderDiscount) / $lineTotals : 1.0;
+    }
+
+    private function ensureRefundable(Sale $sale, RefundMode $mode, int $amount): void
+    {
+        if ($mode === RefundMode::Credit && $amount > Money::toCents($sale->balance)) {
+            throw ValidationException::withMessages(['refund_mode' => 'Credit can only be used up to the unpaid balance. Refund the rest in cash or another method.']);
+        }
+
+        if ($mode !== RefundMode::Credit && $amount > Money::toCents($sale->amount_paid)) {
+            throw ValidationException::withMessages(['refund_mode' => 'The refund is more than what was paid. Use credit to reduce the balance instead.']);
+        }
+    }
+
+    private function ensureCompleted(Sale $sale): void
+    {
+        if ($sale->isVoided()) {
+            throw ValidationException::withMessages(['sale' => "Sale {$sale->number} has been voided."]);
+        }
+    }
+
+    private function ensurePending(VoidRequest $request): void
+    {
+        if ($request->status !== VoidRequestStatus::Pending) {
+            throw ValidationException::withMessages(['request' => 'This void request has already been reviewed.']);
+        }
+    }
+
+    /**
+     * @param  array<int, mixed>  $amounts
+     */
+    private function sumCents(array $amounts): int
+    {
+        return array_sum(array_map(fn (mixed $amount): int => Money::toCents(is_numeric($amount) ? $amount : 0), $amounts));
+    }
+}

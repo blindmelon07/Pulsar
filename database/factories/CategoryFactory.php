@@ -18,7 +18,7 @@ class CategoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => ucfirst(fake()->unique()->words(2, true)),
+            'name' => ucfirst(fake()->unique()->word()).' '.fake()->word(),
             'description' => fake()->optional()->sentence(),
         ];
     }

@@ -8,4 +8,21 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+
+    --color-primary: oklch(0.52 0.2 268);
+    --color-primary-hover: oklch(0.46 0.2 268);
+    --color-primary-soft: oklch(0.95 0.03 268);
+    --color-sidebar: oklch(0.21 0.03 265);
+    --color-sidebar-hover: oklch(0.28 0.04 265);
+    --color-sidebar-active: oklch(0.33 0.07 268);
+}
+
+@layer base {
+    body {
+        @apply bg-slate-50 text-slate-900;
+    }
+
+    input[type='number']::-webkit-inner-spin-button {
+        @apply opacity-40;
+    }
 }

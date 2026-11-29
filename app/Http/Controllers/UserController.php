@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\UserRequest;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Spatie\Permission\Models\Role;
+
+class UserController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $search = $request->string('search')->trim()->value();
+
+        return Inertia::render('users/index', [
+            'users' => User::query()
+                ->with('roles:id,name')
+                ->when($search, fn ($query) => $query->where(
+                    fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"),
+                ))
+                ->orderBy('name')
+                ->paginate(20)
+                ->withQueryString()
+                ->through(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'is_active' => $user->is_active,
+                    'roles' => $user->roles->pluck('name'),
+                ]),
+            'filters' => ['search' => $search],
+        ]);
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('users/form', [
+            'user' => null,
+            'roles' => Role::query()->orderBy('name')->pluck('name'),
+        ]);
+    }
+
+    public function store(UserRequest $request): RedirectResponse
+    {
+        $user = User::query()->create(Arr::except($request->validated(), 'roles'));
+        $user->syncRoles($request->validated('roles', []));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "User {$user->name} created."]);
+
+        return redirect()->route('users.index');
+    }
+
+    public function edit(User $user): Response
+    {
+        return Inertia::render('users/form', [
+            'user' => [
+                ...$user->only(['id', 'name', 'email', 'is_active']),
+                'roles' => $user->getRoleNames(),
+            ],
+            'roles' => Role::query()->orderBy('name')->pluck('name'),
+        ]);
+    }
+
+    public function update(UserRequest $request, User $user): RedirectResponse
+    {
+        $isSelf = $request->user()?->is($user) ?? false;
+
+        if ($isSelf && ! $request->boolean('is_active')) {
+            throw ValidationException::withMessages(['is_active' => 'You cannot deactivate your own account.']);
+        }
+
+        $attributes = Arr::except($request->validated(), ['roles', 'password']);
+
+        if ($request->filled('password')) {
+            $attributes['password'] = $request->validated('password');
+        }
+
+        $user->update($attributes);
+        $user->syncRoles($request->validated('roles', []));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'User updated.']);
+
+        return redirect()->route('users.index');
+    }
+}

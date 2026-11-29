@@ -24,9 +24,12 @@ enum Role: string
                 Permission::cases(),
                 fn (Permission $permission): bool => ! in_array($permission, [Permission::UsersManage, Permission::RolesManage], true),
             )),
-            self::Cashier => [Permission::ProductsView, Permission::CustomersView, Permission::CustomersManage, Permission::StockView],
+            self::Cashier => [
+                Permission::ProductsView, Permission::CustomersView, Permission::CustomersManage, Permission::StockView,
+                Permission::PosUse, Permission::SalesView, Permission::SalesPayments,
+            ],
             self::Warehouse => [Permission::ProductsView, Permission::SuppliersView, Permission::StockView, Permission::StockAdjust],
-            self::Agent => [Permission::ProductsView, Permission::CustomersView, Permission::StockView],
+            self::Agent => [Permission::ProductsView, Permission::CustomersView, Permission::StockView, Permission::SalesView, Permission::QuotationsManage],
         };
     }
 }

@@ -1,6 +1,10 @@
 <?php
 
+use App\Enums\Role;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\TestCase;
 
 /*
@@ -44,7 +48,14 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Create an active user holding one of the built-in roles, seeding roles and permissions on first use.
+ */
+function userWithRole(Role $role): User
 {
-    // ..
+    if (! SpatieRole::query()->where('name', $role->value)->exists()) {
+        (new RolesAndPermissionsSeeder)->run();
+    }
+
+    return User::factory()->create()->assignRole($role->value);
 }

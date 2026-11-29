@@ -2,9 +2,17 @@
 
 namespace App\Providers;
 
+use App\Enums\Role;
+use App\Models\Quotation;
+use App\Models\Sale;
+use App\Models\SaleReturn;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -32,6 +40,17 @@ class AppServiceProvider extends ServiceProvider
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
+
+        Model::shouldBeStrict(! app()->isProduction());
+
+        Relation::enforceMorphMap([
+            'user' => User::class,
+            'sale' => Sale::class,
+            'sale_return' => SaleReturn::class,
+            'quotation' => Quotation::class,
+        ]);
+
+        Gate::before(fn (User $user): ?bool => $user->hasRole(Role::Admin->value) ? true : null);
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),
