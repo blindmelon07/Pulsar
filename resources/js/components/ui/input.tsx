@@ -1,4 +1,5 @@
 import type {
+    ComponentProps,
     InputHTMLAttributes,
     SelectHTMLAttributes,
     TextareaHTMLAttributes,
@@ -8,10 +9,7 @@ import { cn } from '@/lib/utils';
 const control =
     'w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 aria-invalid:border-red-500 aria-invalid:ring-red-500/20';
 
-export function Input({
-    className,
-    ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: ComponentProps<'input'>) {
     return <input className={cn(control, 'h-10', className)} {...props} />;
 }
 

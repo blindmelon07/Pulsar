@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\SupplierProductPrice;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use Illuminate\Http\RedirectResponse;
@@ -91,9 +92,23 @@ class ProductController extends Controller
                 'quantity' => (float) ($quantities[$warehouse->id] ?? 0),
             ]);
 
+        $baseUnit = (string) $product->unit()->value('abbreviation');
+        $supplierPrices = $product->supplierPrices()
+            ->with(['supplier:id,name', 'productUnit.unit:id,abbreviation'])
+            ->orderBy('unit_cost')
+            ->get()
+            ->map(fn (SupplierProductPrice $price): array => [
+                'id' => $price->id,
+                'supplier' => $price->supplier->name,
+                'unit' => $price->productUnit?->unit->abbreviation ?? $baseUnit,
+                'unit_cost' => $price->unit_cost,
+                'last_purchased_on' => $price->last_purchased_on->toDateString(),
+            ]);
+
         return Inertia::render('products/form', [
             'product' => $product,
             'stocks' => $stocks,
+            'supplierPrices' => $supplierPrices,
             ...$this->formOptions(),
         ]);
     }

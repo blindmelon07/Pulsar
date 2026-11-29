@@ -20,13 +20,18 @@ use Illuminate\Support\Carbon;
  * @property PaymentMethod $method
  * @property string $amount
  * @property string|null $reference
+ * @property string|null $or_number official receipt number issued by a field collector
+ * @property int|null $cheque_id
+ * @property int|null $remittance_id set once a field collection has been turned over to a cashier
  * @property string|null $notes
+ * @property string|null $latitude
+ * @property string|null $longitude
  * @property int $user_id
  * @property Carbon $paid_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['payable_type', 'payable_id', 'register_session_id', 'method', 'amount', 'reference', 'notes', 'user_id', 'paid_at'])]
+#[Fillable(['payable_type', 'payable_id', 'register_session_id', 'remittance_id', 'method', 'amount', 'reference', 'or_number', 'cheque_id', 'notes', 'latitude', 'longitude', 'user_id', 'paid_at'])]
 class Payment extends Model
 {
     /**
@@ -49,6 +54,22 @@ class Payment extends Model
     public function payable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * @return BelongsTo<Cheque, $this>
+     */
+    public function cheque(): BelongsTo
+    {
+        return $this->belongsTo(Cheque::class);
+    }
+
+    /**
+     * @return BelongsTo<Remittance, $this>
+     */
+    public function remittance(): BelongsTo
+    {
+        return $this->belongsTo(Remittance::class);
     }
 
     /**

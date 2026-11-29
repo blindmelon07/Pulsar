@@ -26,10 +26,17 @@ enum Role: string
             )),
             self::Cashier => [
                 Permission::ProductsView, Permission::CustomersView, Permission::CustomersManage, Permission::StockView,
-                Permission::PosUse, Permission::SalesView, Permission::SalesPayments,
+                Permission::PosUse, Permission::SalesView, Permission::SalesPayments, Permission::RemittancesManage,
             ],
-            self::Warehouse => [Permission::ProductsView, Permission::SuppliersView, Permission::StockView, Permission::StockAdjust],
-            self::Agent => [Permission::ProductsView, Permission::CustomersView, Permission::StockView, Permission::SalesView, Permission::QuotationsManage],
+            self::Warehouse => [
+                Permission::ProductsView, Permission::SuppliersView, Permission::StockView, Permission::StockAdjust,
+                Permission::PurchasesView, Permission::PurchasesReceive,
+                Permission::TransfersManage, Permission::CountsManage, Permission::TripsManage, Permission::DeliveriesManage,
+            ],
+            self::Agent => [
+                Permission::ProductsView, Permission::CustomersView, Permission::StockView, Permission::SalesView,
+                Permission::QuotationsManage, Permission::StatementsView, Permission::FieldUse,
+            ],
         };
     }
 }

@@ -87,6 +87,16 @@ class Product extends Model
     }
 
     /**
+     * Last cost charged by each supplier.
+     *
+     * @return HasMany<SupplierProductPrice, $this>
+     */
+    public function supplierPrices(): HasMany
+    {
+        return $this->hasMany(SupplierProductPrice::class);
+    }
+
+    /**
      * @param  Builder<Product>  $query
      */
     #[Scope]

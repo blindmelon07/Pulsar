@@ -66,6 +66,49 @@ class LookupController extends Controller
     }
 
     /**
+     * Products for purchase orders: includes cost, and with ?supplier= the last cost that supplier charged per unit.
+     * Kept separate from products() because cost is not shown to cashiers.
+     */
+    public function purchaseProducts(Request $request): JsonResponse
+    {
+        $search = $request->string('search')->trim()->value();
+        $supplierId = $request->integer('supplier') ?: null;
+
+        if ($search === '') {
+            return response()->json([]);
+        }
+
+        $products = Product::query()
+            ->where('is_active', true)
+            ->with(['unit:id,abbreviation', 'units.unit:id,abbreviation'])
+            ->when($supplierId, fn (Builder $query, int $supplierId) => $query->with([
+                'supplierPrices' => fn ($query) => $query->where('supplier_id', $supplierId),
+            ]))
+            ->search($search)
+            ->orderBy('name')
+            ->limit(20)
+            ->get();
+
+        return response()->json($products->map(fn (Product $product): array => [
+            'id' => $product->id,
+            'sku' => $product->sku,
+            'name' => $product->name,
+            'cost' => $product->cost,
+            'unit' => $product->unit->abbreviation,
+            'units' => $product->units->map(fn (ProductUnit $unit): array => [
+                'id' => $unit->id,
+                'unit' => $unit->unit->abbreviation,
+                'conversion_factor' => (float) $unit->conversion_factor,
+            ])->values(),
+            'last_costs' => $supplierId ? $product->supplierPrices->map(fn ($price): array => [
+                'product_unit_id' => $price->product_unit_id,
+                'unit_cost' => $price->unit_cost,
+                'last_purchased_on' => $price->last_purchased_on->toDateString(),
+            ])->values() : [],
+        ])->values());
+    }
+
+    /**
      * Active customers matching name, code or phone, with their payment terms and open balance.
      */
     public function customers(Request $request): JsonResponse

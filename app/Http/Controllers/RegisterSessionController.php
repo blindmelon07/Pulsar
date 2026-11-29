@@ -59,7 +59,7 @@ class RegisterSessionController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $this->sessions->open(CashRegister::query()->findOrFail($validated['cash_register_id']), $user, $validated['opening_float']);
+        $this->sessions->open(CashRegister::query()->findOrFail($request->integer('cash_register_id')), $user, $validated['opening_float']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Register opened. Ready to sell.']);
 
@@ -103,8 +103,6 @@ class RegisterSessionController extends Controller
 
     public function close(CloseSessionRequest $request, RegisterSession $session): RedirectResponse
     {
-        $this->authorizeSession($request, $session);
-
         /** @var User $user */
         $user = $request->user();
         /** @var array<string, int|string> $breakdown */

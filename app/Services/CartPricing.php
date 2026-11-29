@@ -38,7 +38,7 @@ class CartPricing
 
         $lines = [];
 
-        foreach (array_values($items) as $index => $item) {
+        foreach ($items as $index => $item) {
             /** @var Product|null $product */
             $product = $products->get($item['product_id']);
 

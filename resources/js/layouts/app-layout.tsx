@@ -2,20 +2,29 @@ import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     ArrowLeftRight,
+    Ban,
     Boxes,
     Building2,
     ClipboardList,
+    Clock,
+    FileText,
     LayoutDashboard,
     LogOut,
     Menu,
+    Monitor,
     Package,
+    Receipt,
     Ruler,
     ShieldCheck,
+    ShoppingCart,
     Tags,
     Truck,
     Users,
     UserCog,
+    Wallet,
     Warehouse,
+    FolderTree,
+    PackagePlus,
     X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -26,7 +35,13 @@ import { cn } from '@/lib/utils';
 import { index as categoriesIndex } from '@/routes/categories';
 import { index as customersIndex } from '@/routes/customers';
 import { dashboard, logout } from '@/routes';
+import { index as posIndex } from '@/routes/pos';
 import { index as productsIndex } from '@/routes/products';
+import { index as quotationsIndex } from '@/routes/quotations';
+import { index as registerSessionsIndex } from '@/routes/register-sessions';
+import { index as registersIndex } from '@/routes/registers';
+import { index as salesIndex } from '@/routes/sales';
+import { index as voidRequestsIndex } from '@/routes/void-requests';
 import { index as rolesIndex } from '@/routes/roles';
 import { index as stockIndex } from '@/routes/stock';
 import { create as stockAdjustCreate } from '@/routes/stock-adjustments';
@@ -35,6 +50,9 @@ import { index as suppliersIndex } from '@/routes/suppliers';
 import { index as unitsIndex } from '@/routes/units';
 import { index as usersIndex } from '@/routes/users';
 import { index as warehousesIndex } from '@/routes/warehouses';
+import { index as expenseCategoriesIndex } from '@/routes/expense-categories';
+import { index as expensesIndex } from '@/routes/expenses';
+import { index as purchaseOrdersIndex } from '@/routes/purchase-orders';
 
 type NavItem = {
     label: string;
@@ -53,6 +71,47 @@ const sections: NavSection[] = [
                 label: 'Dashboard',
                 href: dashboard.url(),
                 icon: LayoutDashboard,
+            },
+        ],
+    },
+    {
+        title: 'Sales',
+        items: [
+            {
+                label: 'POS',
+                href: posIndex.url(),
+                icon: ShoppingCart,
+                permission: 'pos.use',
+            },
+            {
+                label: 'Sales',
+                href: salesIndex.url(),
+                icon: Receipt,
+                permission: 'sales.view',
+            },
+            {
+                label: 'Quotations',
+                href: quotationsIndex.url(),
+                icon: FileText,
+                permission: 'quotations.manage',
+            },
+            {
+                label: 'Void requests',
+                href: voidRequestsIndex.url(),
+                icon: Ban,
+                permission: 'sales.void.approve',
+            },
+            {
+                label: 'Register sessions',
+                href: registerSessionsIndex.url(),
+                icon: Clock,
+                permission: 'pos.use',
+            },
+            {
+                label: 'Registers',
+                href: registersIndex.url(),
+                icon: Monitor,
+                permission: 'registers.manage',
             },
         ],
     },
@@ -105,6 +164,29 @@ const sections: NavSection[] = [
                 href: warehousesIndex.url(),
                 icon: Warehouse,
                 permission: 'warehouses.manage',
+            },
+        ],
+    },
+    {
+        title: 'Purchasing & money',
+        items: [
+            {
+                label: 'Purchase orders',
+                href: purchaseOrdersIndex.url(),
+                icon: PackagePlus,
+                permission: 'purchases.view',
+            },
+            {
+                label: 'Expenses',
+                href: expensesIndex.url(),
+                icon: Wallet,
+                permission: 'expenses.manage',
+            },
+            {
+                label: 'Expense categories',
+                href: expenseCategoriesIndex.url(),
+                icon: FolderTree,
+                permission: 'expenses.manage',
             },
         ],
     },
@@ -239,7 +321,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
     return (
         <div className="min-h-screen">
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
+            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block print:hidden">
                 {sidebar}
             </aside>
 
@@ -263,8 +345,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </div>
             )}
 
-            <div className="lg:pl-64">
-                <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+            <div className="lg:pl-64 print:pl-0">
+                <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden print:hidden">
                     <button
                         type="button"
                         aria-label="Open menu"

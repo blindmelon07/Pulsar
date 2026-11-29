@@ -3,9 +3,14 @@
 namespace App\Providers;
 
 use App\Enums\Role;
+use App\Models\Delivery;
+use App\Models\GoodsReceipt;
+use App\Models\PurchaseOrder;
 use App\Models\Quotation;
 use App\Models\Sale;
 use App\Models\SaleReturn;
+use App\Models\StockCount;
+use App\Models\StockTransfer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +53,11 @@ class AppServiceProvider extends ServiceProvider
             'sale' => Sale::class,
             'sale_return' => SaleReturn::class,
             'quotation' => Quotation::class,
+            'purchase_order' => PurchaseOrder::class,
+            'goods_receipt' => GoodsReceipt::class,
+            'stock_transfer' => StockTransfer::class,
+            'stock_count' => StockCount::class,
+            'delivery' => Delivery::class,
         ]);
 
         Gate::before(fn (User $user): ?bool => $user->hasRole(Role::Admin->value) ? true : null);

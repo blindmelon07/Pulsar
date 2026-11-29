@@ -1,17 +1,43 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ChequeController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\DeliveryRouteController;
+use App\Http\Controllers\ExpenseCategoryController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FieldController;
+use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\LookupController;
+use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\QuotationController;
+use App\Http\Controllers\RegisterSessionController;
+use App\Http\Controllers\RemittanceController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SalePaymentController;
+use App\Http\Controllers\SaleReturnController;
+use App\Http\Controllers\StatementController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\TerritoryController;
+use App\Http\Controllers\TripController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VoidRequestController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +79,152 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:stock.adjust')->group(function () {
         Route::get('stock/adjust', [StockAdjustmentController::class, 'create'])->name('stock-adjustments.create');
         Route::post('stock/adjust', [StockAdjustmentController::class, 'store'])->name('stock-adjustments.store');
+    });
+
+    Route::get('lookup/products', [LookupController::class, 'products'])->middleware('can:products.view')->name('lookup.products');
+    Route::get('lookup/customers', [LookupController::class, 'customers'])->middleware('can:customers.view')->name('lookup.customers');
+
+    Route::middleware('can:pos.use')->group(function () {
+        Route::get('pos', [PosController::class, 'index'])->name('pos.index');
+        Route::post('pos/sales', [PosController::class, 'store'])->name('pos.sales.store');
+
+        Route::get('register-sessions', [RegisterSessionController::class, 'index'])->name('register-sessions.index');
+        Route::post('register-sessions', [RegisterSessionController::class, 'store'])->name('register-sessions.store');
+        Route::get('register-sessions/{session}', [RegisterSessionController::class, 'show'])->name('register-sessions.show');
+        Route::post('register-sessions/{session}/close', [RegisterSessionController::class, 'close'])->name('register-sessions.close');
+        Route::post('register-sessions/{session}/movements', [RegisterSessionController::class, 'storeMovement'])->name('register-sessions.movements.store');
+
+        Route::post('sales/{sale}/void-requests', [VoidRequestController::class, 'store'])->name('sales.void-requests.store');
+        Route::post('quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
+    });
+
+    Route::resource('registers', CashRegisterController::class)->only(['index', 'store', 'update'])->middleware('can:registers.manage');
+
+    Route::middleware('can:sales.view')->group(function () {
+        Route::get('sales', [SaleController::class, 'index'])->name('sales.index');
+        Route::get('sales/{sale}', [SaleController::class, 'show'])->name('sales.show');
+        Route::get('sales/{sale}/receipt', [SaleController::class, 'receipt'])->name('sales.receipt');
+    });
+
+    Route::post('sales/{sale}/payments', [SalePaymentController::class, 'store'])->middleware('can:sales.payments')->name('sales.payments.store');
+    Route::post('sales/{sale}/returns', [SaleReturnController::class, 'store'])->middleware('can:sales.return')->name('sales.returns.store');
+
+    Route::middleware('can:sales.void.approve')->group(function () {
+        Route::get('void-requests', [VoidRequestController::class, 'index'])->name('void-requests.index');
+        Route::post('void-requests/{voidRequest}/approve', [VoidRequestController::class, 'approve'])->name('void-requests.approve');
+        Route::post('void-requests/{voidRequest}/reject', [VoidRequestController::class, 'reject'])->name('void-requests.reject');
+    });
+
+    Route::middleware('can:quotations.manage')->group(function () {
+        Route::resource('quotations', QuotationController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
+    });
+
+    Route::middleware('can:quotations.approve')->group(function () {
+        Route::post('quotations/{quotation}/approve', [QuotationController::class, 'approve'])->name('quotations.approve');
+        Route::post('quotations/{quotation}/reject', [QuotationController::class, 'reject'])->name('quotations.reject');
+    });
+
+    Route::post('quotations/{quotation}/payments', [QuotationController::class, 'storePayment'])->middleware('can:sales.payments')->name('quotations.payments.store');
+
+    Route::get('lookup/purchase-products', [LookupController::class, 'purchaseProducts'])->middleware('can:purchases.manage')->name('lookup.purchase-products');
+
+    Route::middleware('can:purchases.manage')->group(function () {
+        Route::get('purchase-orders/create', [PurchaseOrderController::class, 'create'])->name('purchase-orders.create');
+        Route::post('purchase-orders', [PurchaseOrderController::class, 'store'])->name('purchase-orders.store');
+        Route::get('purchase-orders/{purchaseOrder}/edit', [PurchaseOrderController::class, 'edit'])->name('purchase-orders.edit');
+        Route::put('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])->name('purchase-orders.update');
+        Route::post('purchase-orders/{purchaseOrder}/place', [PurchaseOrderController::class, 'place'])->name('purchase-orders.place');
+        Route::post('purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-orders.cancel');
+    });
+
+    Route::middleware('can:purchases.view')->group(function () {
+        Route::get('purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+        Route::get('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show'])->name('purchase-orders.show');
+    });
+
+    Route::middleware('can:purchases.receive')->group(function () {
+        Route::get('purchase-orders/{purchaseOrder}/receive', [GoodsReceiptController::class, 'create'])->name('purchase-orders.receipts.create');
+        Route::post('purchase-orders/{purchaseOrder}/receive', [GoodsReceiptController::class, 'store'])->name('purchase-orders.receipts.store');
+    });
+
+    Route::post('purchase-orders/{purchaseOrder}/payments', [SupplierPaymentController::class, 'store'])->middleware('can:purchases.pay')->name('purchase-orders.payments.store');
+
+    Route::middleware('can:expenses.manage')->group(function () {
+        Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('expense-categories', ExpenseCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    });
+
+    Route::middleware('can:statements.view')->group(function () {
+        Route::get('customers/{customer}/statement', [StatementController::class, 'customer'])->name('customers.statement');
+        Route::get('suppliers/{supplier}/statement', [StatementController::class, 'supplier'])->name('suppliers.statement');
+    });
+
+    Route::middleware('can:fleet.manage')->group(function () {
+        Route::resource('vehicles', VehicleController::class)->only(['index', 'store', 'update']);
+        Route::resource('territories', TerritoryController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('territories/{territory}/areas', [TerritoryController::class, 'storeArea'])->name('territories.areas.store');
+        Route::delete('areas/{area}', [TerritoryController::class, 'destroyArea'])->name('areas.destroy');
+        Route::resource('agents', AgentController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::post('agents/{agent}/targets', [AgentController::class, 'storeTarget'])->name('agents.targets.store');
+        Route::resource('delivery-routes', DeliveryRouteController::class)->only(['index', 'store', 'show', 'update']);
+        Route::put('delivery-routes/{deliveryRoute}/stops', [DeliveryRouteController::class, 'updateStops'])->name('delivery-routes.stops.update');
+        Route::post('delivery-routes/{deliveryRoute}/optimize', [DeliveryRouteController::class, 'optimize'])->name('delivery-routes.optimize');
+    });
+
+    Route::middleware('can:trips.manage')->group(function () {
+        Route::resource('trips', TripController::class)->only(['index', 'store', 'show', 'update']);
+        Route::post('trips/{trip}/advance', [TripController::class, 'advance'])->name('trips.advance');
+        Route::post('trips/{trip}/cancel', [TripController::class, 'cancel'])->name('trips.cancel');
+        Route::post('trips/{trip}/deliveries', [TripController::class, 'addDeliveries'])->name('trips.deliveries.store');
+        Route::delete('trips/{trip}/deliveries/{delivery}', [TripController::class, 'removeDelivery'])->name('trips.deliveries.destroy');
+        Route::put('trips/{trip}/stops', [TripController::class, 'reorderStops'])->name('trips.stops.reorder');
+        Route::get('trips/{trip}/pick-list', [TripController::class, 'pickList'])->name('trips.pick-list');
+        Route::get('trips/{trip}/loading-sheet', [TripController::class, 'loadingSheet'])->name('trips.loading-sheet');
+        Route::get('trips/{trip}/collection-list', [TripController::class, 'collectionList'])->name('trips.collection-list');
+    });
+
+    Route::middleware('can:deliveries.manage')->group(function () {
+        Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
+        Route::post('sales/{sale}/deliveries', [DeliveryController::class, 'store'])->name('sales.deliveries.store');
+        Route::get('deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
+        Route::post('deliveries/{delivery}/complete', [DeliveryController::class, 'complete'])->name('deliveries.complete');
+        Route::get('deliveries/{delivery}/proof/{type}', [DeliveryController::class, 'proof'])->whereIn('type', ['signature', 'photo'])->name('deliveries.proof');
+    });
+
+    Route::middleware('can:transfers.manage')->group(function () {
+        Route::resource('stock-transfers', StockTransferController::class)->only(['index', 'create', 'store', 'show', 'update']);
+        Route::post('stock-transfers/{stockTransfer}/dispatch', [StockTransferController::class, 'dispatch'])->name('stock-transfers.dispatch');
+        Route::post('stock-transfers/{stockTransfer}/receive', [StockTransferController::class, 'receive'])->name('stock-transfers.receive');
+        Route::post('stock-transfers/{stockTransfer}/cancel', [StockTransferController::class, 'cancel'])->name('stock-transfers.cancel');
+    });
+
+    Route::middleware('can:counts.manage')->group(function () {
+        Route::resource('stock-counts', StockCountController::class)->only(['index', 'store', 'show', 'update']);
+    });
+
+    Route::middleware('can:counts.approve')->group(function () {
+        Route::post('stock-counts/{stockCount}/approve', [StockCountController::class, 'approve'])->name('stock-counts.approve');
+        Route::post('stock-counts/{stockCount}/reject', [StockCountController::class, 'reject'])->name('stock-counts.reject');
+    });
+
+    Route::middleware('can:remittances.manage')->group(function () {
+        Route::resource('remittances', RemittanceController::class)->only(['index', 'store']);
+        Route::get('cheques', [ChequeController::class, 'index'])->name('cheques.index');
+        Route::post('cheques/{cheque}/deposit', [ChequeController::class, 'deposit'])->name('cheques.deposit');
+        Route::post('cheques/{cheque}/clear', [ChequeController::class, 'clear'])->name('cheques.clear');
+        Route::post('cheques/{cheque}/bounce', [ChequeController::class, 'bounce'])->name('cheques.bounce');
+    });
+
+    Route::middleware('can:field.use')->prefix('field')->name('field.')->group(function () {
+        Route::get('/', [FieldController::class, 'home'])->name('home');
+        Route::get('trips/{trip}', [FieldController::class, 'trip'])->name('trips.show');
+        Route::post('stops/{stop}/check-in', [FieldController::class, 'checkIn'])->name('stops.check-in');
+        Route::get('deliveries/{delivery}', [FieldController::class, 'delivery'])->name('deliveries.show');
+        Route::post('deliveries/{delivery}', [FieldController::class, 'completeDelivery'])->name('deliveries.complete');
+        Route::get('customers/{customer}/collect', [FieldController::class, 'collect'])->name('collect');
+        Route::post('customers/{customer}/collect', [FieldController::class, 'storeCollection'])->name('collect.store');
+        Route::get('van-sale', [FieldController::class, 'vanSale'])->name('van-sale');
+        Route::post('van-sale', [FieldController::class, 'storeVanSale'])->name('van-sale.store');
     });
 
     Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');

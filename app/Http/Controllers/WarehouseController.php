@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\WarehouseType;
 use App\Http\Requests\WarehouseRequest;
+use App\Models\Vehicle;
 use App\Models\Warehouse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -39,6 +40,7 @@ class WarehouseController extends Controller
         return Inertia::render('warehouses/form', [
             'warehouse' => null,
             'types' => WarehouseType::options(),
+            'vehicles' => Vehicle::query()->where('is_active', true)->orderBy('plate_number')->get(['id', 'plate_number', 'name']),
         ]);
     }
 
@@ -56,6 +58,7 @@ class WarehouseController extends Controller
         return Inertia::render('warehouses/form', [
             'warehouse' => $warehouse,
             'types' => WarehouseType::options(),
+            'vehicles' => Vehicle::query()->where('is_active', true)->orderBy('plate_number')->get(['id', 'plate_number', 'name']),
         ]);
     }
 

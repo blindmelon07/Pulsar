@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PaymentMethod;
 use App\Enums\QuotationStatus;
+use App\Models\Agent;
 use App\Models\Payment;
 use App\Models\Quotation;
 use App\Models\RegisterSession;
@@ -134,17 +135,18 @@ class QuotationService
         $this->ensureStatus($quotation, QuotationStatus::Approved, 'Only approved quotations can be converted to a sale.');
 
         return DB::transaction(function () use ($quotation, $user, $warehouse): Sale {
-            $items = $quotation->items()->get()->map(fn ($item): array => [
+            $items = array_values($quotation->items()->get()->map(fn ($item): array => [
                 'product_id' => $item->product_id,
                 'product_unit_id' => $item->product_unit_id,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
                 'discount_type' => $item->discount_type?->value,
                 'discount_value' => $item->discount_value,
-            ])->values()->all();
+            ])->all());
 
             $sale = $this->sales->create([
                 'customer_id' => $quotation->customer_id,
+                'agent_id' => Agent::query()->where('user_id', $quotation->user_id)->value('id'),
                 'reference_number' => $quotation->number,
                 'items' => $items,
                 'order_discount_type' => $quotation->order_discount_type?->value,

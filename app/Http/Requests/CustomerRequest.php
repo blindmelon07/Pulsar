@@ -26,6 +26,7 @@ class CustomerRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string', 'max:1000'],
+            'area_id' => ['nullable', 'integer', Rule::exists('areas', 'id')],
             'tin' => ['nullable', 'string', 'max:32'],
             'payment_terms_days' => ['required', 'integer', 'min:0', 'max:365'],
             'credit_limit' => ['required', 'numeric', 'min:0', 'max:9999999999'],

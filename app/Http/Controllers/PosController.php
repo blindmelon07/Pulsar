@@ -63,7 +63,7 @@ class PosController extends Controller
             return back();
         }
 
-        $sale = $sales->create($request->validated(), $user, $session->register->warehouse, $session);
+        $sale = $sales->create($request->saleData(), $user, $session->register->warehouse, $session);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Sale {$sale->number} completed."]);
         Inertia::flash('completedSale', [

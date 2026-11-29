@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\VoidRequest;
 use App\Models\Warehouse;
 use App\Support\Money;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -49,7 +50,7 @@ class SaleService
      * Cash may exceed what is owed (the excess is change); other methods may not.
      * Anything left unpaid is charged to the customer's account, which walk-in sales cannot do.
      *
-     * @param  array{customer_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
+     * @param  array{customer_id?: int|null, agent_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
      *
      * @throws ValidationException
      */
@@ -80,6 +81,7 @@ class SaleService
                 'register_session_id' => $session?->id,
                 'quotation_id' => $quotation?->id,
                 'user_id' => $cashier->id,
+                'agent_id' => $data['agent_id'] ?? null,
                 'sold_at' => now(),
                 'status' => SaleStatus::Completed,
                 'reference_number' => $data['reference_number'] ?? null,
@@ -179,30 +181,9 @@ class SaleService
         $this->ensureCompleted($sale);
 
         return DB::transaction(function () use ($sale, $items, $mode, $reason, $user, $session): SaleReturn {
-            /** @var \Illuminate\Database\Eloquent\Collection<int, SaleItem> $saleItems */
+            /** @var Collection<int, SaleItem> $saleItems */
             $saleItems = $sale->items()->with('product')->lockForUpdate()->get()->keyBy('id');
-            $orderFactor = $this->orderDiscountFactor($sale);
-            $lines = [];
-            $totalCents = 0;
-
-            foreach (array_values($items) as $index => $item) {
-                /** @var SaleItem|null $saleItem */
-                $saleItem = $saleItems->get($item['sale_item_id']);
-                $quantity = round((float) $item['quantity'], 3);
-
-                if ($saleItem === null) {
-                    throw ValidationException::withMessages(["items.{$index}.sale_item_id" => 'This item is not on the sale.']);
-                }
-
-                if ($quantity <= 0 || $quantity > $saleItem->returnableQuantity()) {
-                    throw ValidationException::withMessages(["items.{$index}.quantity" => "You can return at most {$saleItem->returnableQuantity()} {$saleItem->unit_name}."]);
-                }
-
-                $lineShare = Money::toCents($saleItem->line_total) * $quantity / (float) $saleItem->quantity;
-                $amount = (int) round($lineShare * $orderFactor);
-                $totalCents += $amount;
-                $lines[] = ['item' => $saleItem, 'quantity' => $quantity, 'amount' => $amount];
-            }
+            ['lines' => $lines, 'total' => $totalCents] = $this->priceReturn($sale, $saleItems, $items);
 
             $this->ensureRefundable($sale, $mode, $totalCents);
 
@@ -380,7 +361,7 @@ class SaleService
         $nonCash = 0;
         $rows = [];
 
-        foreach (array_values($payments) as $index => $payment) {
+        foreach ($payments as $index => $payment) {
             $method = PaymentMethod::from($payment['method']);
             $cents = Money::toCents($payment['amount']);
 
@@ -442,6 +423,60 @@ class SaleService
                 ),
             ]);
         }
+    }
+
+    /**
+     * What a return of these items would be worth, without posting it.
+     *
+     * @param  list<array{sale_item_id: int, quantity: string|int|float}>  $items
+     */
+    public function returnValueCents(Sale $sale, array $items): int
+    {
+        /** @var Collection<int, SaleItem> $saleItems */
+        $saleItems = $sale->items()->get()->keyBy('id');
+
+        return $this->priceReturn($sale, $saleItems, $items)['total'];
+    }
+
+    /**
+     * Credit the unpaid balance when it covers the return; otherwise the money has to be paid back.
+     */
+    public function refundModeFor(Sale $sale, int $returnCents): RefundMode
+    {
+        return $returnCents <= Money::toCents($sale->balance) ? RefundMode::Credit : RefundMode::Cash;
+    }
+
+    /**
+     * @param  Collection<int, SaleItem>  $saleItems
+     * @param  list<array{sale_item_id: int, quantity: string|int|float}>  $items
+     * @return array{lines: list<array{item: SaleItem, quantity: float, amount: int}>, total: int}
+     */
+    private function priceReturn(Sale $sale, Collection $saleItems, array $items): array
+    {
+        $orderFactor = $this->orderDiscountFactor($sale);
+        $lines = [];
+        $total = 0;
+
+        foreach ($items as $index => $item) {
+            /** @var SaleItem|null $saleItem */
+            $saleItem = $saleItems->get($item['sale_item_id']);
+            $quantity = round((float) $item['quantity'], 3);
+
+            if ($saleItem === null) {
+                throw ValidationException::withMessages(["items.{$index}.sale_item_id" => 'This item is not on the sale.']);
+            }
+
+            if ($quantity <= 0 || $quantity > $saleItem->returnableQuantity()) {
+                throw ValidationException::withMessages(["items.{$index}.quantity" => "You can return at most {$saleItem->returnableQuantity()} {$saleItem->unit_name}."]);
+            }
+
+            $lineShare = Money::toCents($saleItem->line_total) * $quantity / (float) $saleItem->quantity;
+            $amount = (int) round($lineShare * $orderFactor);
+            $total += $amount;
+            $lines[] = ['item' => $saleItem, 'quantity' => $quantity, 'amount' => $amount];
+        }
+
+        return ['lines' => $lines, 'total' => $total];
     }
 
     /**

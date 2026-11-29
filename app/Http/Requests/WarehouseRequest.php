@@ -25,6 +25,7 @@ class WarehouseRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::enum(WarehouseType::class)],
             'address' => ['nullable', 'string', 'max:1000'],
+            'vehicle_id' => ['nullable', 'integer', Rule::exists('vehicles', 'id'), Rule::unique('warehouses', 'vehicle_id')->ignore($warehouse)],
             'is_active' => ['boolean'],
         ];
     }

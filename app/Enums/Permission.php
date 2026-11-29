@@ -27,6 +27,20 @@ enum Permission: string
     case SalesDiscountOverride = 'sales.discount.override';
     case QuotationsManage = 'quotations.manage';
     case QuotationsApprove = 'quotations.approve';
+    case PurchasesView = 'purchases.view';
+    case PurchasesManage = 'purchases.manage';
+    case PurchasesReceive = 'purchases.receive';
+    case PurchasesPay = 'purchases.pay';
+    case ExpensesManage = 'expenses.manage';
+    case StatementsView = 'statements.view';
+    case FleetManage = 'fleet.manage';
+    case TripsManage = 'trips.manage';
+    case DeliveriesManage = 'deliveries.manage';
+    case TransfersManage = 'transfers.manage';
+    case CountsManage = 'counts.manage';
+    case CountsApprove = 'counts.approve';
+    case FieldUse = 'field.use';
+    case RemittancesManage = 'remittances.manage';
 
     public function label(): string
     {
@@ -51,6 +65,20 @@ enum Permission: string
             self::SalesDiscountOverride => 'Approve discounts above the cashier limit',
             self::QuotationsManage => 'Create and edit quotations',
             self::QuotationsApprove => 'Approve quotations',
+            self::PurchasesView => 'View purchase orders',
+            self::PurchasesManage => 'Create, place and cancel purchase orders',
+            self::PurchasesReceive => 'Receive goods against purchase orders',
+            self::PurchasesPay => 'Record supplier payments',
+            self::ExpensesManage => 'Record and manage expenses',
+            self::StatementsView => 'View customer and supplier statements',
+            self::FleetManage => 'Manage vehicles, agents, territories, routes and targets',
+            self::TripsManage => 'Plan and run delivery trips, print pick lists',
+            self::DeliveriesManage => 'Create and track deliveries',
+            self::TransfersManage => 'Transfer stock between warehouses',
+            self::CountsManage => 'Run cycle counts',
+            self::CountsApprove => 'Approve cycle count variances',
+            self::FieldUse => 'Use the field app (deliver, collect, van sales)',
+            self::RemittancesManage => 'Receive agent remittances and manage cheques',
         };
     }
 
@@ -59,6 +87,8 @@ enum Permission: string
         return match ($this) {
             self::PosUse, self::RegistersManage => 'POS',
             self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDiscountOverride => 'Sales',
+            self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
+            self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',
             default => ucfirst(explode('.', $this->value)[0]),
         };
     }

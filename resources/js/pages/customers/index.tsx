@@ -11,7 +11,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useCan } from '@/hooks/use-can';
 import { useFilters } from '@/hooks/use-filters';
 import { formatMoney } from '@/lib/format';
-import { create, edit, index } from '@/routes/customers';
+import { create, edit, index, statement } from '@/routes/customers';
 import type { Customer, Paginated } from '@/types';
 
 type CustomerRow = Pick<
@@ -35,7 +35,9 @@ export default function CustomersIndex({
     customers: Paginated<CustomerRow>;
     filters: { search: string; status: string };
 }) {
-    const canManage = useCan()('customers.manage');
+    const can = useCan();
+    const canManage = can('customers.manage');
+    const canSeeStatements = can('statements.view');
     const { filters, update } = useFilters(index.url(), initialFilters);
 
     return (
@@ -89,6 +91,7 @@ export default function CustomersIndex({
                                 <TH>Terms</TH>
                                 <TH className="text-right">Credit limit</TH>
                                 <TH>Status</TH>
+                                <TH />
                             </tr>
                         </THead>
                         <TBody>
@@ -141,6 +144,18 @@ export default function CustomersIndex({
                                         <StatusBadge
                                             active={customer.is_active}
                                         />
+                                    </TD>
+                                    <TD className="text-right">
+                                        {canSeeStatements && (
+                                            <Link
+                                                href={statement.url(
+                                                    customer.id,
+                                                )}
+                                                className="text-sm text-primary hover:underline"
+                                            >
+                                                Statement
+                                            </Link>
+                                        )}
                                     </TD>
                                 </TR>
                             ))}

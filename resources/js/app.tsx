@@ -3,9 +3,15 @@ import AppLayout from '@/layouts/app-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Pulsar POS';
 
+/** Pages that render full-screen without the sidebar. */
+const standalonePages = ['auth/', 'pos/', 'print/', 'field/'];
+
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => (name.startsWith('auth/') ? null : AppLayout),
+    layout: (name) =>
+        standalonePages.some((prefix) => name.startsWith(prefix))
+            ? null
+            : AppLayout,
     progress: {
         color: '#4f46e5',
     },

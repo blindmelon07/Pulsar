@@ -1,0 +1,230 @@
+import { useHttp } from '@inertiajs/react';
+import { Loader2, ScanBarcode } from 'lucide-react';
+import type { KeyboardEvent, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { formatMoney, formatQuantity } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { products as lookupProducts } from '@/routes/lookup';
+import type { LookupProduct } from '@/types/sales';
+
+type ProductSearchProps = {
+    warehouseId?: number;
+    onPick: (product: LookupProduct, productUnitId: number | null) => void;
+    inputRef?: RefObject<HTMLInputElement | null>;
+    autoFocus?: boolean;
+};
+
+/**
+ * Type to search, or scan a barcode and press Enter: an exact barcode or SKU match is added straight away.
+ */
+export function ProductSearch({
+    warehouseId,
+    onPick,
+    inputRef,
+    autoFocus,
+}: ProductSearchProps) {
+    const http = useHttp<Record<string, never>, LookupProduct[]>({});
+    const [search, setSearch] = useState('');
+    const [results, setResults] = useState<LookupProduct[]>([]);
+    const [highlighted, setHighlighted] = useState(0);
+    const [open, setOpen] = useState(false);
+    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const latestRequest = useRef(0);
+
+    useEffect(() => {
+        return () => {
+            if (timer.current) {
+                clearTimeout(timer.current);
+            }
+        };
+    }, []);
+
+    async function fetchResults(term: string): Promise<LookupProduct[]> {
+        const requestId = ++latestRequest.current;
+        const query: Record<string, string | number> = { search: term };
+
+        if (warehouseId) {
+            query.warehouse = warehouseId;
+        }
+
+        const found = await http.get(lookupProducts.url({ query }));
+
+        if (requestId === latestRequest.current) {
+            setResults(found);
+            setHighlighted(0);
+            setOpen(true);
+        }
+
+        return found;
+    }
+
+    function onChange(value: string) {
+        setSearch(value);
+
+        if (timer.current) {
+            clearTimeout(timer.current);
+        }
+
+        if (value.trim().length < 2) {
+            setResults([]);
+            setOpen(false);
+
+            return;
+        }
+
+        timer.current = setTimeout(() => void fetchResults(value.trim()), 250);
+    }
+
+    function pick(product: LookupProduct, productUnitId: number | null) {
+        onPick(product, productUnitId);
+        setSearch('');
+        setResults([]);
+        setOpen(false);
+    }
+
+    async function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setHighlighted((index) => Math.min(index + 1, results.length - 1));
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setHighlighted((index) => Math.max(index - 1, 0));
+        } else if (event.key === 'Escape') {
+            setOpen(false);
+        } else if (event.key === 'Enter') {
+            event.preventDefault();
+            const term = search.trim();
+
+            if (!term) {
+                return;
+            }
+
+            if (timer.current) {
+                clearTimeout(timer.current);
+            }
+
+            // A scanner types the code and presses Enter faster than the debounce, so search now.
+            const found =
+                open && results.length > 0 ? results : await fetchResults(term);
+            const exact = found.find((product) => product.exact_match);
+            const chosen =
+                exact ?? (found.length === 1 ? found[0] : found[highlighted]);
+
+            if (chosen && (exact || found.length === 1 || open)) {
+                pick(chosen, chosen.matched_unit_id ?? null);
+            }
+        }
+    }
+
+    return (
+        <div className="relative">
+            <ScanBarcode className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-400" />
+            <Input
+                ref={inputRef}
+                autoFocus={autoFocus}
+                value={search}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={(e) => void onKeyDown(e)}
+                onBlur={() => setTimeout(() => setOpen(false), 150)}
+                onFocus={() => results.length > 0 && setOpen(true)}
+                placeholder="Scan a barcode or search products (F2)"
+                className="h-12 pl-11 text-base"
+                aria-label="Search products"
+                autoComplete="off"
+            />
+            {http.processing && (
+                <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-slate-400" />
+            )}
+            {open && (
+                <div className="absolute z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                    {results.length === 0 ? (
+                        <p className="px-4 py-3 text-sm text-slate-500">
+                            No products match “{search}”.
+                        </p>
+                    ) : (
+                        <ul>
+                            {results.map((product, index) => (
+                                <li key={product.id}>
+                                    <div
+                                        className={cn(
+                                            'flex items-center gap-3 px-4 py-2.5',
+                                            index === highlighted &&
+                                                'bg-primary-soft',
+                                        )}
+                                        onMouseEnter={() =>
+                                            setHighlighted(index)
+                                        }
+                                    >
+                                        <button
+                                            type="button"
+                                            className="min-w-0 flex-1 text-left"
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                pick(product, null);
+                                            }}
+                                        >
+                                            <p className="truncate text-sm font-medium text-slate-900">
+                                                {product.name}
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                {product.sku}
+                                                {product.on_hand !== null &&
+                                                    product.on_hand !==
+                                                        undefined && (
+                                                        <span
+                                                            className={cn(
+                                                                'ml-2',
+                                                                product.on_hand <=
+                                                                    0 &&
+                                                                    'font-medium text-red-600',
+                                                            )}
+                                                        >
+                                                            {formatQuantity(
+                                                                product.on_hand,
+                                                            )}{' '}
+                                                            {product.unit} on
+                                                            hand
+                                                        </span>
+                                                    )}
+                                            </p>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                pick(product, null);
+                                            }}
+                                            className="rounded-md px-2 py-1 text-sm font-medium tabular-nums hover:bg-white"
+                                        >
+                                            {formatMoney(product.price)}
+                                            <span className="text-xs text-slate-500">
+                                                /{product.unit}
+                                            </span>
+                                        </button>
+                                        {product.units.map((unit) => (
+                                            <button
+                                                key={unit.id}
+                                                type="button"
+                                                onMouseDown={(e) => {
+                                                    e.preventDefault();
+                                                    pick(product, unit.id);
+                                                }}
+                                                className="rounded-md border border-slate-200 px-2 py-1 text-sm tabular-nums hover:bg-white"
+                                            >
+                                                {formatMoney(unit.price)}
+                                                <span className="text-xs text-slate-500">
+                                                    /{unit.unit}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}

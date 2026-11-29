@@ -14,6 +14,14 @@ import type { IdName, Product, ProductUnit, Unit } from '@/types';
 
 type StockRow = { warehouse: string; type: string; quantity: number };
 
+type SupplierPrice = {
+    id: number;
+    supplier: string;
+    unit: string;
+    unit_cost: string;
+    last_purchased_on: string;
+};
+
 type FormData = {
     sku: string;
     barcode: string;
@@ -33,11 +41,13 @@ export default function ProductForm({
     categories,
     units,
     stocks = [],
+    supplierPrices = [],
 }: {
     product: Product | null;
     categories: IdName[];
     units: Unit[];
     stocks?: StockRow[];
+    supplierPrices?: SupplierPrice[];
 }) {
     const { data, setData, post, put, processing, errors, transform } =
         useForm<FormData>({
@@ -506,6 +516,34 @@ export default function ProductForm({
                                         {baseUnit?.abbreviation}
                                     </span>
                                 </li>
+                            </ul>
+                        </Card>
+                    )}
+
+                    {product && supplierPrices.length > 0 && (
+                        <Card>
+                            <CardHeader
+                                title="Supplier prices"
+                                description="Last cost from each supplier, cheapest first."
+                            />
+                            <ul className="divide-y divide-slate-100">
+                                {supplierPrices.map((price) => (
+                                    <li
+                                        key={price.id}
+                                        className="flex items-center justify-between px-5 py-2.5 text-sm"
+                                    >
+                                        <span>
+                                            {price.supplier}
+                                            <span className="block text-xs text-slate-500">
+                                                {price.last_purchased_on}
+                                            </span>
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatMoney(price.unit_cost)}/
+                                            {price.unit}
+                                        </span>
+                                    </li>
+                                ))}
                             </ul>
                         </Card>
                     )}

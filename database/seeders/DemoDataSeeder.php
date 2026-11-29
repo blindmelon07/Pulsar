@@ -5,8 +5,10 @@ namespace Database\Seeders;
 use App\Enums\Role;
 use App\Enums\StockMovementType;
 use App\Enums\WarehouseType;
+use App\Models\CashRegister;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\ExpenseCategory;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Supplier;
@@ -49,6 +51,10 @@ class DemoDataSeeder extends Seeder
         $branch = Warehouse::factory()->create(['code' => 'WH-BR1', 'name' => 'Branch 1', 'type' => WarehouseType::Branch]);
         Warehouse::factory()->van()->create(['code' => 'VAN-01', 'name' => 'Van 01']);
 
+        CashRegister::factory()->create(['code' => 'REG-01', 'name' => 'Counter 1', 'warehouse_id' => $main->id]);
+        CashRegister::factory()->create(['code' => 'REG-02', 'name' => 'Counter 2', 'warehouse_id' => $main->id]);
+        CashRegister::factory()->create(['code' => 'REG-BR1', 'name' => 'Branch 1 Counter', 'warehouse_id' => $branch->id]);
+
         foreach (range(1, 30) as $index) {
             $product = Product::factory()->create([
                 'sku' => sprintf('PRD-%04d', $index),
@@ -66,11 +72,19 @@ class DemoDataSeeder extends Seeder
                 ]);
             }
 
-            $ledger->record($main, $product, StockMovementType::OpeningBalance, fake()->numberBetween(0, 300), 'Demo opening stock', $admin, unitCost: $product->cost);
+            $ledger->record($main, $product, StockMovementType::OpeningBalance, fake()->numberBetween(1, 300), 'Demo opening stock', $admin, unitCost: $product->cost);
             $ledger->record($branch, $product, StockMovementType::OpeningBalance, fake()->numberBetween(5, 80), 'Demo opening stock', $admin, unitCost: $product->cost);
         }
 
         Customer::factory(25)->create();
         Supplier::factory(8)->create();
+
+        foreach ([
+            'Rent' => 'Operating', 'Electricity' => 'Utilities', 'Water' => 'Utilities', 'Internet and phone' => 'Utilities',
+            'Fuel' => 'Selling and delivery', 'Delivery van maintenance' => 'Selling and delivery', 'Office supplies' => 'Administrative',
+            'Salaries' => 'Salaries and benefits', 'Business permits' => 'Taxes and licenses', 'Meals and snacks' => 'Miscellaneous',
+        ] as $name => $group) {
+            ExpenseCategory::query()->create(['name' => $name, 'report_group' => $group]);
+        }
     }
 }

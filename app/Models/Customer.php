@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -22,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $tin
  * @property int $payment_terms_days
  * @property string $credit_limit
+ * @property int|null $area_id
  * @property string|null $latitude
  * @property string|null $longitude
  * @property string|null $notes
@@ -30,7 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['code', 'name', 'contact_person', 'phone', 'email', 'address', 'tin', 'payment_terms_days', 'credit_limit', 'latitude', 'longitude', 'notes', 'is_active'])]
+#[Fillable(['code', 'name', 'contact_person', 'phone', 'email', 'address', 'area_id', 'tin', 'payment_terms_days', 'credit_limit', 'latitude', 'longitude', 'notes', 'is_active'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -50,6 +53,22 @@ class Customer extends Model
             'longitude' => 'decimal:7',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Area, $this>
+     */
+    public function area(): BelongsTo
+    {
+        return $this->belongsTo(Area::class);
+    }
+
+    /**
+     * @return HasMany<Sale, $this>
+     */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CustomerRequest;
+use App\Models\Area;
 use App\Models\Customer;
 use App\Services\CodeGenerator;
 use Illuminate\Http\RedirectResponse;
@@ -30,9 +31,20 @@ class CustomerController extends Controller
         ]);
     }
 
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    private function areaOptions(): array
+    {
+        return array_values(Area::query()->with('territory:id,name')->get()
+            ->map(fn (Area $area): array => ['id' => $area->id, 'name' => "{$area->territory->name} — {$area->name}"])
+            ->sortBy('name')
+            ->all());
+    }
+
     public function create(): Response
     {
-        return Inertia::render('customers/form', ['customer' => null]);
+        return Inertia::render('customers/form', ['customer' => null, 'areas' => $this->areaOptions()]);
     }
 
     public function store(CustomerRequest $request, CodeGenerator $codes): RedirectResponse
@@ -49,7 +61,7 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer): Response
     {
-        return Inertia::render('customers/form', ['customer' => $customer]);
+        return Inertia::render('customers/form', ['customer' => $customer, 'areas' => $this->areaOptions()]);
     }
 
     public function update(CustomerRequest $request, Customer $customer): RedirectResponse

@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $register_session_id
  * @property int|null $quotation_id
  * @property int $user_id
+ * @property int|null $agent_id the field agent credited with the sale
  * @property Carbon $sold_at
  * @property SaleStatus $status
  * @property string|null $reference_number
@@ -55,7 +56,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'number', 'customer_id', 'warehouse_id', 'register_session_id', 'quotation_id', 'user_id', 'sold_at', 'status',
+    'number', 'customer_id', 'warehouse_id', 'register_session_id', 'quotation_id', 'user_id', 'agent_id', 'sold_at', 'status',
     'reference_number', 'subtotal', 'discount_total', 'order_discount_type', 'order_discount_value', 'discount_approved_by',
     'delivery_fee', 'surcharge', 'total', 'withholding_tax', 'amount_due', 'returned_total', 'amount_paid', 'balance',
     'payment_status', 'cash_tendered', 'change_given', 'due_date', 'notes', 'voided_at', 'void_reason',
@@ -146,6 +147,22 @@ class Sale extends Model
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return BelongsTo<Agent, $this>
+     */
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class);
+    }
+
+    /**
+     * @return HasMany<Delivery, $this>
+     */
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
     }
 
     /**
