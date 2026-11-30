@@ -1,0 +1,255 @@
+- generic [ref=f18e3]:
+  - complementary [ref=f18e4]:
+    - generic [ref=f18e5]:
+      - generic [ref=f18e6]:
+        - generic [ref=f18e7]: P
+        - generic [ref=f18e8]: Pulsar POS
+      - navigation [ref=f18e9]:
+        - generic [ref=f18e10]:
+          - paragraph [ref=f18e11]: Overview
+          - list [ref=f18e12]:
+            - listitem [ref=f18e13]:
+              - link "Dashboard" [ref=f18e14] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [ref=f18e20]:
+              - link "Field app" [ref=f18e21] [cursor=pointer]:
+                - /url: /field
+        - generic [ref=f18e24]:
+          - paragraph [ref=f18e25]: Sales
+          - list [ref=f18e26]:
+            - listitem [ref=f18e27]:
+              - link "POS" [ref=f18e28] [cursor=pointer]:
+                - /url: /pos
+            - listitem [ref=f18e34]:
+              - link "Sales" [ref=f18e35] [cursor=pointer]:
+                - /url: /sales
+            - listitem [ref=f18e39]:
+              - link "Quotations" [ref=f18e40] [cursor=pointer]:
+                - /url: /quotations
+            - listitem [ref=f18e44]:
+              - link "Void requests" [ref=f18e45] [cursor=pointer]:
+                - /url: /void-requests
+            - listitem [ref=f18e49]:
+              - link "Register sessions" [ref=f18e50] [cursor=pointer]:
+                - /url: /register-sessions
+            - listitem [ref=f18e54]:
+              - link "Registers" [ref=f18e55] [cursor=pointer]:
+                - /url: /registers
+        - generic [ref=f18e58]:
+          - paragraph [ref=f18e59]: Catalog
+          - list [ref=f18e60]:
+            - listitem [ref=f18e61]:
+              - link "Products" [ref=f18e62] [cursor=pointer]:
+                - /url: /products
+            - listitem [ref=f18e67]:
+              - link "Categories" [ref=f18e68] [cursor=pointer]:
+                - /url: /categories
+            - listitem [ref=f18e73]:
+              - link "Units" [ref=f18e74] [cursor=pointer]:
+                - /url: /units
+        - generic [ref=f18e81]:
+          - paragraph [ref=f18e82]: Inventory
+          - list [ref=f18e83]:
+            - listitem [ref=f18e84]:
+              - link "Stock levels" [ref=f18e85] [cursor=pointer]:
+                - /url: /stock
+            - listitem [ref=f18e96]:
+              - link "Adjust stock" [ref=f18e97] [cursor=pointer]:
+                - /url: /stock/adjust
+            - listitem [ref=f18e101]:
+              - link "Movements" [ref=f18e102] [cursor=pointer]:
+                - /url: /stock/movements
+            - listitem [ref=f18e106]:
+              - link "Warehouses" [ref=f18e107] [cursor=pointer]:
+                - /url: /warehouses
+            - listitem [ref=f18e111]:
+              - link "Transfers" [ref=f18e112] [cursor=pointer]:
+                - /url: /stock-transfers
+            - listitem [ref=f18e116]:
+              - link "Cycle counts" [ref=f18e117] [cursor=pointer]:
+                - /url: /stock-counts
+        - generic [ref=f18e122]:
+          - paragraph [ref=f18e123]: Distribution
+          - list [ref=f18e124]:
+            - listitem [ref=f18e125]:
+              - link "Trips" [ref=f18e126] [cursor=pointer]:
+                - /url: /trips
+            - listitem [ref=f18e129]:
+              - link "Deliveries" [ref=f18e130] [cursor=pointer]:
+                - /url: /deliveries
+            - listitem [ref=f18e136]:
+              - link "Routes" [ref=f18e137] [cursor=pointer]:
+                - /url: /delivery-routes
+            - listitem [ref=f18e142]:
+              - link "Remittances" [ref=f18e143] [cursor=pointer]:
+                - /url: /remittances
+            - listitem [ref=f18e150]:
+              - link "Cheques" [ref=f18e151] [cursor=pointer]:
+                - /url: /cheques
+            - listitem [ref=f18e154]:
+              - link "Agents" [ref=f18e155] [cursor=pointer]:
+                - /url: /agents
+            - listitem [ref=f18e159]:
+              - link "Vehicles" [ref=f18e160] [cursor=pointer]:
+                - /url: /vehicles
+            - listitem [ref=f18e165]:
+              - link "Territories" [ref=f18e166] [cursor=pointer]:
+                - /url: /territories
+        - generic [ref=f18e169]:
+          - paragraph [ref=f18e170]: Purchasing & money
+          - list [ref=f18e171]:
+            - listitem [ref=f18e172]:
+              - link "Purchase orders" [ref=f18e173] [cursor=pointer]:
+                - /url: /purchase-orders
+            - listitem [ref=f18e178]:
+              - link "Expenses" [ref=f18e179] [cursor=pointer]:
+                - /url: /expenses
+            - listitem [ref=f18e183]:
+              - link "Expense categories" [ref=f18e184] [cursor=pointer]:
+                - /url: /expense-categories
+        - generic [ref=f18e190]:
+          - paragraph [ref=f18e191]: Reports
+          - list [ref=f18e192]:
+            - listitem [ref=f18e193]:
+              - link "All reports" [ref=f18e194] [cursor=pointer]:
+                - /url: /reports
+            - listitem [ref=f18e197]:
+              - link "Financial dashboard" [ref=f18e198] [cursor=pointer]:
+                - /url: /reports/financial
+            - listitem [ref=f18e202]:
+              - link "Report builder" [ref=f18e203] [cursor=pointer]:
+                - /url: /reports/builder
+        - generic [ref=f18e206]:
+          - paragraph [ref=f18e207]: Parties
+          - list [ref=f18e208]:
+            - listitem [ref=f18e209]:
+              - link "Customers" [ref=f18e210] [cursor=pointer]:
+                - /url: /customers
+            - listitem [ref=f18e215]:
+              - link "Suppliers" [ref=f18e216] [cursor=pointer]:
+                - /url: /suppliers
+      - generic [ref=f18e223]:
+        - generic [ref=f18e237]:
+          - paragraph [ref=f18e238]: Manager User
+          - paragraph [ref=f18e239]: manager
+        - button "Sign out" [ref=f18e240]
+  - main [ref=f18e245]:
+    - generic [ref=f18e247]:
+      - link "Back" [ref=f18e248] [cursor=pointer]:
+        - /url: /delivery-routes
+      - heading "Metro North loop" [level=1] [ref=f18e251]
+      - paragraph [ref=f18e252]: RT-01 · 8 stops · about 232.92 km straight-line
+    - generic [ref=f18e253]:
+      - generic [ref=f18e255]:
+        - generic [ref=f18e256]:
+          - generic [ref=f18e257]:
+            - heading "Stops in visiting order" [level=2] [ref=f18e258]
+            - paragraph [ref=f18e259]: Drag to reorder, or let the system suggest an order by distance.
+          - generic [ref=f18e260]:
+            - button "Suggest order" [ref=f18e261]
+            - button "Save stops" [disabled]
+        - textbox "Search customers" [ref=f18e267]:
+          - /placeholder: Add a customer to this route
+        - list [ref=f18e268]:
+          - listitem [ref=f18e269]:
+            - generic [ref=f18e277]: "1"
+            - generic [ref=f18e278]:
+              - paragraph [ref=f18e279]: O'Hara, Wehner and Gibson
+              - paragraph [ref=f18e280]: C-60105 · Fairview · 794 Beahan Springs Suite 836 Cullenport, CA 06783
+            - button "Move up" [disabled]
+            - button "Move down" [ref=f18e281]
+            - button "Remove stop" [ref=f18e284]
+          - listitem [ref=f18e288]:
+            - generic [ref=f18e296]: "2"
+            - generic [ref=f18e297]:
+              - paragraph [ref=f18e298]: Senger-Kilback
+              - paragraph [ref=f18e299]: C-28958 · Fairview · 77045 Stiedemann Flats Suite 100 New Dominiqueborough, VA 12302-1170
+            - button "Move up" [ref=f18e300]
+            - button "Move down" [ref=f18e303]
+            - button "Remove stop" [ref=f18e306]
+          - listitem [ref=f18e310]:
+            - generic [ref=f18e318]: "3"
+            - generic [ref=f18e319]:
+              - paragraph [ref=f18e320]: Lebsack, Nikolaus and Parker
+              - paragraph [ref=f18e321]: C-12398 · Cubao · 37713 Eleonore Throughway Suite 581 Metzburgh, OK 96286-2410
+            - button "Move up" [ref=f18e322]
+            - button "Move down" [ref=f18e325]
+            - button "Remove stop" [ref=f18e328]
+          - listitem [ref=f18e332]:
+            - generic [ref=f18e340]: "4"
+            - generic [ref=f18e341]:
+              - paragraph [ref=f18e342]: Huel, Olson and Tromp
+              - paragraph [ref=f18e343]: C-27401 · Cubao · 539 Marc Estates Greenton, OK 42377
+            - button "Move up" [ref=f18e344]
+            - button "Move down" [ref=f18e347]
+            - button "Remove stop" [ref=f18e350]
+          - listitem [ref=f18e354]:
+            - generic [ref=f18e362]: "5"
+            - generic [ref=f18e363]:
+              - paragraph [ref=f18e364]: Sanford, Grimes and Rowe
+              - paragraph [ref=f18e365]: C-71419 · Fairview · 824 Eino Trail Suite 669 North Loy, WY 91585
+            - button "Move up" [ref=f18e366]
+            - button "Move down" [ref=f18e369]
+            - button "Remove stop" [ref=f18e372]
+          - listitem [ref=f18e376]:
+            - generic [ref=f18e384]: "6"
+            - generic [ref=f18e385]:
+              - paragraph [ref=f18e386]: Ryan, Morissette and Strosin
+              - paragraph [ref=f18e387]: C-21919 · Fairview · 52505 Koss Plaza Apt. 989 North Noemie, NH 70169-9348
+            - button "Move up" [ref=f18e388]
+            - button "Move down" [ref=f18e391]
+            - button "Remove stop" [ref=f18e394]
+          - listitem [ref=f18e398]:
+            - generic [ref=f18e406]: "7"
+            - generic [ref=f18e407]:
+              - paragraph [ref=f18e408]: Muller PLC
+              - paragraph [ref=f18e409]: C-46649 · Fairview · 1398 Flo Circle New Martamouth, MI 53566-7434
+            - button "Move up" [ref=f18e410]
+            - button "Move down" [ref=f18e413]
+            - button "Remove stop" [ref=f18e416]
+          - listitem [ref=f18e420]:
+            - generic [ref=f18e428]: "8"
+            - generic [ref=f18e429]:
+              - paragraph [ref=f18e430]: Von-Botsford
+              - paragraph [ref=f18e431]: C-71001 · Cubao · 953 Cecelia Drive Wintheiserview, WV 47106
+            - button "Move up" [ref=f18e432]
+            - button "Move down" [disabled]
+            - button "Remove stop" [ref=f18e435]
+      - generic [ref=f18e439]:
+        - generic [ref=f18e440]:
+          - heading "Map" [level=2] [ref=f18e443]
+          - generic [ref=f18e445]:
+            - region "Map of stops in visiting order" [ref=f18e446]
+            - generic [ref=f18e447]:
+              - generic [ref=f18e448]: Numbers show the visiting order. Click a pin for the customer.
+              - link "Open directions in Google Maps" [ref=f18e449] [cursor=pointer]:
+                - /url: https://www.google.com/maps/dir/13.864745,121.04407/14.076079,121.121217/14.34984,121.034242/14.407863,121.148994/14.497413,121.020013/14.568817,121.000936/14.642024,121.213263/13.689217,120.858053
+        - generic [ref=f18e450]:
+          - heading "Route details" [level=2] [ref=f18e453]
+          - generic [ref=f18e455]:
+            - generic [ref=f18e456]:
+              - generic [ref=f18e457]:
+                - generic [ref=f18e458]: Code
+                - textbox [ref=f18e459]: RT-01
+              - generic [ref=f18e460]:
+                - generic [ref=f18e461]: Territory
+                - combobox [ref=f18e462]:
+                  - option "None"
+                  - option "Metro North" [selected]
+            - generic [ref=f18e463]:
+              - generic [ref=f18e464]: Name
+              - textbox [ref=f18e465]: Metro North loop
+            - generic [ref=f18e466]:
+              - generic [ref=f18e467]: Visit days
+              - generic [ref=f18e468]:
+                - button "Mon" [pressed] [ref=f18e469]
+                - button "Tue" [ref=f18e470]
+                - button "Wed" [ref=f18e471]
+                - button "Thu" [pressed] [ref=f18e472]
+                - button "Fri" [ref=f18e473]
+                - button "Sat" [ref=f18e474]
+                - button "Sun" [ref=f18e475]
+            - generic [ref=f18e476] [cursor=pointer]:
+              - checkbox "Active" [checked] [ref=f18e477]
+              - generic [ref=f18e478]: Active
+            - button "Save details" [ref=f18e479]

@@ -3,6 +3,7 @@ import { LocateFixed } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { ConfirmDelete } from '@/components/confirm-delete';
+import { LocationPicker } from '@/components/maps/location-picker';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -278,6 +279,19 @@ export default function CustomerForm({
                                     }
                                 />
                             </Field>
+                            <div className="sm:col-span-2">
+                                <LocationPicker
+                                    latitude={data.latitude}
+                                    longitude={data.longitude}
+                                    onChange={(latitude, longitude) =>
+                                        setData((current) => ({
+                                            ...current,
+                                            latitude,
+                                            longitude,
+                                        }))
+                                    }
+                                />
+                            </div>
                         </CardBody>
                     </Card>
                 </div>

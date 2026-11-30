@@ -3,6 +3,7 @@
 use App\Enums\PaymentMethod;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\Role;
+use App\Enums\StockMovementType;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\PurchaseOrder;
@@ -98,6 +99,17 @@ it('receives partially: stock in base units, cost per piece, payable with shippi
         ->and($order->due_date->toDateString())->toBe('2026-12-25')
         ->and($order->receipts()->sole()->supplier_invoice_number)->toBe('SI-88812')
         ->and(SupplierProductPrice::query()->sole()->unit_cost)->toBe('984.00');
+});
+
+it('costs products at the last purchase price, not an average with stock already on hand', function () {
+    app(StockLedger::class)->record($this->warehouse, $this->product, StockMovementType::OpeningBalance, 100);
+    $order = placedOrder();
+    $item = $order->items()->sole();
+
+    // 100 pcs on hand at 40; one case of 24 arrives at 1200 (50 a piece). A weighted average would give 41.94.
+    $this->service->receive($order, ['received_date' => now()->toDateString(), 'supplier_invoice_number' => null, 'supplier_invoice_date' => null, 'notes' => null, 'items' => [['purchase_order_item_id' => $item->id, 'quantity' => '1', 'unit_cost' => '1200']]], $this->manager);
+
+    expect($this->product->fresh()->cost)->toBe('50.00');
 });
 
 it('charges shipping only on the first receipt and completes when everything arrives', function () {
