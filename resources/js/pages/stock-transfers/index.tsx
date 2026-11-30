@@ -13,11 +13,34 @@ import { formatDateTime } from '@/lib/format';
 import { create, index, show } from '@/routes/stock-transfers';
 import type { Option, Paginated } from '@/types';
 
-type TransferRow = { id: number; number: string; from: string; to: string; items_count: number; status: string; status_label: string; user: string; created_at: string | null };
+type TransferRow = {
+    id: number;
+    number: string;
+    from: string;
+    to: string;
+    items_count: number;
+    status: string;
+    status_label: string;
+    user: string;
+    created_at: string | null;
+};
 
-const tones: Record<string, BadgeTone> = { draft: 'gray', in_transit: 'amber', received: 'green', cancelled: 'red' };
+const tones: Record<string, BadgeTone> = {
+    draft: 'gray',
+    in_transit: 'amber',
+    received: 'green',
+    cancelled: 'red',
+};
 
-export default function StockTransfersIndex({ transfers, status, statuses }: { transfers: Paginated<TransferRow>; status: string | null; statuses: Option[] }) {
+export default function StockTransfersIndex({
+    transfers,
+    status,
+    statuses,
+}: {
+    transfers: Paginated<TransferRow>;
+    status: string | null;
+    statuses: Option[];
+}) {
     return (
         <>
             <PageHeader
@@ -25,7 +48,17 @@ export default function StockTransfersIndex({ transfers, status, statuses }: { t
                 description="Move stock between warehouses, including loading vans. Stock is in transit between dispatch and receipt."
                 actions={
                     <>
-                        <Select className="w-44" value={status ?? ''} onChange={(e) => router.get(index.url(), { status: e.target.value || undefined }, { preserveState: true, replace: true })}>
+                        <Select
+                            className="w-44"
+                            value={status ?? ''}
+                            onChange={(e) =>
+                                router.get(
+                                    index.url(),
+                                    { status: e.target.value || undefined },
+                                    { preserveState: true, replace: true },
+                                )
+                            }
+                        >
                             <option value="">All statuses</option>
                             {statuses.map((option) => (
                                 <option key={option.value} value={option.value}>
@@ -42,7 +75,10 @@ export default function StockTransfersIndex({ transfers, status, statuses }: { t
             />
             <Card>
                 {transfers.data.length === 0 ? (
-                    <EmptyState icon={ArrowRightLeft} title="No transfers yet" />
+                    <EmptyState
+                        icon={ArrowRightLeft}
+                        title="No transfers yet"
+                    />
                 ) : (
                     <Table>
                         <THead>
@@ -57,19 +93,29 @@ export default function StockTransfersIndex({ transfers, status, statuses }: { t
                             {transfers.data.map((transfer) => (
                                 <TR key={transfer.id}>
                                     <TD>
-                                        <Link href={show.url(transfer.id)} className="font-medium text-slate-900 hover:text-primary">
+                                        <Link
+                                            href={show.url(transfer.id)}
+                                            className="font-medium text-slate-900 hover:text-primary"
+                                        >
                                             {transfer.number}
                                         </Link>
                                         <p className="text-xs text-slate-500">
-                                            {transfer.user} · {formatDateTime(transfer.created_at)}
+                                            {transfer.user} ·{' '}
+                                            {formatDateTime(
+                                                transfer.created_at,
+                                            )}
                                         </p>
                                     </TD>
                                     <TD>
                                         {transfer.from} → {transfer.to}
                                     </TD>
-                                    <TD className="text-right tabular-nums">{transfer.items_count}</TD>
+                                    <TD className="text-right tabular-nums">
+                                        {transfer.items_count}
+                                    </TD>
                                     <TD>
-                                        <Badge tone={tones[transfer.status]}>{transfer.status_label}</Badge>
+                                        <Badge tone={tones[transfer.status]}>
+                                            {transfer.status_label}
+                                        </Badge>
                                     </TD>
                                 </TR>
                             ))}

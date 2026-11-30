@@ -11,7 +11,14 @@ import { formatMoney } from '@/lib/format';
 import { store } from '@/routes/field/collect';
 import type { Option } from '@/types';
 
-type Invoice = { id: number; number: string; sold_at: string; due_date: string | null; is_overdue: boolean; balance: string };
+type Invoice = {
+    id: number;
+    number: string;
+    sold_at: string;
+    due_date: string | null;
+    is_overdue: boolean;
+    balance: string;
+};
 
 type CollectForm = {
     method: string;
@@ -30,7 +37,12 @@ export default function FieldCollect({
     methods,
     returnTo,
 }: {
-    customer: { id: number; code: string; name: string; address: string | null };
+    customer: {
+        id: number;
+        code: string;
+        name: string;
+        address: string | null;
+    };
     invoices: Invoice[];
     methods: Option[];
     returnTo: string;
@@ -41,21 +53,36 @@ export default function FieldCollect({
         method: 'cash',
         reference: '',
         or_number: '',
-        allocations: invoices.map((invoice) => ({ sale_id: invoice.id, amount: '' })),
-        cheque: { bank: '', cheque_number: '', cheque_date: new Date().toISOString().slice(0, 10) },
+        allocations: invoices.map((invoice) => ({
+            sale_id: invoice.id,
+            amount: '',
+        })),
+        cheque: {
+            bank: '',
+            cheque_number: '',
+            cheque_date: new Date().toISOString().slice(0, 10),
+        },
         latitude: '',
         longitude: '',
         return_to: returnTo,
     });
     const { data, setData, processing, errors } = form;
     const errorMap = errors as Record<string, string | undefined>;
-    const total = data.allocations.reduce((sum, allocation) => sum + Number(allocation.amount || 0), 0);
-    const owed = invoices.reduce((sum, invoice) => sum + Number(invoice.balance), 0);
+    const total = data.allocations.reduce(
+        (sum, allocation) => sum + Number(allocation.amount || 0),
+        0,
+    );
+    const owed = invoices.reduce(
+        (sum, invoice) => sum + Number(invoice.balance),
+        0,
+    );
 
     function setAmount(index: number, amount: string) {
         setData(
             'allocations',
-            data.allocations.map((allocation, position) => (position === index ? { ...allocation, amount } : allocation)),
+            data.allocations.map((allocation, position) =>
+                position === index ? { ...allocation, amount } : allocation,
+            ),
         );
     }
 
@@ -68,7 +95,10 @@ export default function FieldCollect({
                 const amount = Math.min(remaining, Number(invoice.balance));
                 remaining = Math.round((remaining - amount) * 100) / 100;
 
-                return { sale_id: invoice.id, amount: amount > 0 ? amount.toFixed(2) : '' };
+                return {
+                    sale_id: invoice.id,
+                    amount: amount > 0 ? amount.toFixed(2) : '',
+                };
             }),
         );
     }
@@ -76,7 +106,11 @@ export default function FieldCollect({
     async function submit(event: FormEvent) {
         event.preventDefault();
         const point = await locate();
-        form.transform((current) => ({ ...current, latitude: point?.latitude ?? '', longitude: point?.longitude ?? '' }));
+        form.transform((current) => ({
+            ...current,
+            latitude: point?.latitude ?? '',
+            longitude: point?.longitude ?? '',
+        }));
         form.post(store.url(customer.id));
     }
 
@@ -85,23 +119,47 @@ export default function FieldCollect({
             <Card className="p-4">
                 <p className="font-semibold">{customer.name}</p>
                 <p className="text-sm text-slate-500">
-                    {customer.code} · owes <span className="font-semibold text-amber-700">{formatMoney(owed)}</span>
+                    {customer.code} · owes{' '}
+                    <span className="font-semibold text-amber-700">
+                        {formatMoney(owed)}
+                    </span>
                 </p>
             </Card>
 
             {invoices.length === 0 ? (
-                <Card className="p-6 text-center text-sm text-slate-500">No open invoices. Nothing to collect.</Card>
+                <Card className="p-6 text-center text-sm text-slate-500">
+                    No open invoices. Nothing to collect.
+                </Card>
             ) : (
-                <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+                <form
+                    onSubmit={(event) => void submit(event)}
+                    className="flex flex-col gap-4"
+                >
                     <Card className="flex flex-col gap-3 p-4">
-                        <Field label="Amount received" hint="Applied to the oldest invoices first. Adjust per invoice below if needed.">
-                            <Input type="number" inputMode="decimal" min="0" step="0.01" className="h-12 text-lg" placeholder="0.00" onChange={(e) => applyAmount(e.target.value)} />
+                        <Field
+                            label="Amount received"
+                            hint="Applied to the oldest invoices first. Adjust per invoice below if needed."
+                        >
+                            <Input
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                step="0.01"
+                                className="h-12 text-lg"
+                                placeholder="0.00"
+                                onChange={(e) => applyAmount(e.target.value)}
+                            />
                         </Field>
                         <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                             {invoices.map((invoice, index) => (
-                                <label key={invoice.id} className="flex items-center gap-3 px-3 py-2">
+                                <label
+                                    key={invoice.id}
+                                    className="flex items-center gap-3 px-3 py-2"
+                                >
                                     <span className="min-w-0 flex-1 text-sm">
-                                        <span className="font-medium">{invoice.number}</span>
+                                        <span className="font-medium">
+                                            {invoice.number}
+                                        </span>
                                         {invoice.is_overdue && (
                                             <Badge tone="red" className="ml-1">
                                                 Overdue
@@ -109,9 +167,22 @@ export default function FieldCollect({
                                         )}
                                         <span className="block text-xs text-slate-500">
                                             {invoice.sold_at}
-                                            {invoice.due_date && ` · due ${invoice.due_date}`} · balance {formatMoney(invoice.balance)}
+                                            {invoice.due_date &&
+                                                ` · due ${invoice.due_date}`}{' '}
+                                            · balance{' '}
+                                            {formatMoney(invoice.balance)}
                                         </span>
-                                        {errorMap[`allocations.${index}.sale_id`] && <span className="block text-xs text-red-600">{errorMap[`allocations.${index}.sale_id`]}</span>}
+                                        {errorMap[
+                                            `allocations.${index}.sale_id`
+                                        ] && (
+                                            <span className="block text-xs text-red-600">
+                                                {
+                                                    errorMap[
+                                                        `allocations.${index}.sale_id`
+                                                    ]
+                                                }
+                                            </span>
+                                        )}
                                     </span>
                                     <Input
                                         type="number"
@@ -121,52 +192,132 @@ export default function FieldCollect({
                                         step="0.01"
                                         className="h-10 w-28 text-right"
                                         value={data.allocations[index].amount}
-                                        onChange={(e) => setAmount(index, e.target.value)}
+                                        onChange={(e) =>
+                                            setAmount(index, e.target.value)
+                                        }
                                         aria-label={`Amount for ${invoice.number}`}
                                     />
                                 </label>
                             ))}
                         </div>
-                        {(errorMap.allocations || errorMap.amount) && <p className="text-sm text-red-600">{errorMap.allocations ?? errorMap.amount}</p>}
+                        {(errorMap.allocations || errorMap.amount) && (
+                            <p className="text-sm text-red-600">
+                                {errorMap.allocations ?? errorMap.amount}
+                            </p>
+                        )}
                     </Card>
 
                     <Card className="flex flex-col gap-3 p-4">
                         <div className="grid grid-cols-2 gap-3">
                             <Field label="Paid by">
-                                <Select className="h-11" value={data.method} onChange={(e) => setData('method', e.target.value)}>
+                                <Select
+                                    className="h-11"
+                                    value={data.method}
+                                    onChange={(e) =>
+                                        setData('method', e.target.value)
+                                    }
+                                >
                                     {methods.map((method) => (
-                                        <option key={method.value} value={method.value}>
+                                        <option
+                                            key={method.value}
+                                            value={method.value}
+                                        >
                                             {method.label}
                                         </option>
                                     ))}
                                 </Select>
                             </Field>
-                            <Field label="OR number" error={errorMap.or_number} required>
-                                <Input className="h-11" value={data.or_number} onChange={(e) => setData('or_number', e.target.value)} />
+                            <Field
+                                label="OR number"
+                                error={errorMap.or_number}
+                                required
+                            >
+                                <Input
+                                    className="h-11"
+                                    value={data.or_number}
+                                    onChange={(e) =>
+                                        setData('or_number', e.target.value)
+                                    }
+                                />
                             </Field>
                         </div>
                         {data.method === 'cheque' && (
                             <div className="grid grid-cols-2 gap-3">
-                                <Field label="Bank" error={errorMap['cheque.bank']} required>
-                                    <Input value={data.cheque.bank} onChange={(e) => setData('cheque', { ...data.cheque, bank: e.target.value })} />
+                                <Field
+                                    label="Bank"
+                                    error={errorMap['cheque.bank']}
+                                    required
+                                >
+                                    <Input
+                                        value={data.cheque.bank}
+                                        onChange={(e) =>
+                                            setData('cheque', {
+                                                ...data.cheque,
+                                                bank: e.target.value,
+                                            })
+                                        }
+                                    />
                                 </Field>
-                                <Field label="Cheque no." error={errorMap['cheque.cheque_number']} required>
-                                    <Input value={data.cheque.cheque_number} onChange={(e) => setData('cheque', { ...data.cheque, cheque_number: e.target.value })} />
+                                <Field
+                                    label="Cheque no."
+                                    error={errorMap['cheque.cheque_number']}
+                                    required
+                                >
+                                    <Input
+                                        value={data.cheque.cheque_number}
+                                        onChange={(e) =>
+                                            setData('cheque', {
+                                                ...data.cheque,
+                                                cheque_number: e.target.value,
+                                            })
+                                        }
+                                    />
                                 </Field>
-                                <Field label="Cheque date" error={errorMap['cheque.cheque_date']} hint="A future date makes it post-dated (PDC)." className="col-span-2" required>
-                                    <Input type="date" value={data.cheque.cheque_date} onChange={(e) => setData('cheque', { ...data.cheque, cheque_date: e.target.value })} />
+                                <Field
+                                    label="Cheque date"
+                                    error={errorMap['cheque.cheque_date']}
+                                    hint="A future date makes it post-dated (PDC)."
+                                    className="col-span-2"
+                                    required
+                                >
+                                    <Input
+                                        type="date"
+                                        value={data.cheque.cheque_date}
+                                        onChange={(e) =>
+                                            setData('cheque', {
+                                                ...data.cheque,
+                                                cheque_date: e.target.value,
+                                            })
+                                        }
+                                    />
                                 </Field>
                             </div>
                         )}
-                        {(data.method === 'gcash' || data.method === 'bank_transfer') && (
-                            <Field label="Reference no." error={errorMap.reference} required>
-                                <Input value={data.reference} onChange={(e) => setData('reference', e.target.value)} />
+                        {(data.method === 'gcash' ||
+                            data.method === 'bank_transfer') && (
+                            <Field
+                                label="Reference no."
+                                error={errorMap.reference}
+                                required
+                            >
+                                <Input
+                                    value={data.reference}
+                                    onChange={(e) =>
+                                        setData('reference', e.target.value)
+                                    }
+                                />
                             </Field>
                         )}
                     </Card>
 
-                    <Button type="submit" className="h-14 text-base" disabled={processing || locating || total <= 0}>
-                        {locating ? 'Getting location…' : `Record ${formatMoney(total)} collection`}
+                    <Button
+                        type="submit"
+                        className="h-14 text-base"
+                        disabled={processing || locating || total <= 0}
+                    >
+                        {locating
+                            ? 'Getting location…'
+                            : `Record ${formatMoney(total)} collection`}
                     </Button>
                 </form>
             )}

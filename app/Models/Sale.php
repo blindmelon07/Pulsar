@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $number
  * @property int|null $customer_id
+ * @property-read Customer|null $customer null for walk-in sales
  * @property int $warehouse_id
  * @property int|null $register_session_id
  * @property int|null $quotation_id

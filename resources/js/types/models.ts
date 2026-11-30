@@ -53,6 +53,7 @@ export type Customer = {
     phone: string | null;
     email: string | null;
     address: string | null;
+    area_id: number | null;
     tin: string | null;
     payment_terms_days: number;
     credit_limit: string;
@@ -83,6 +84,7 @@ export type Warehouse = {
     code: string;
     name: string;
     type: WarehouseType;
+    vehicle_id: number | null;
     address: string | null;
     is_active: boolean;
 };

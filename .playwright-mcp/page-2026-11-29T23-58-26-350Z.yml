@@ -1,0 +1,17 @@
+- generic [ref=f15e4]:
+  - generic [ref=f15e5]:
+    - generic [ref=f15e6]: P
+    - generic [ref=f15e7]:
+      - heading "Pulsar POS" [level=1] [ref=f15e8]
+      - paragraph [ref=f15e9]: Sign in to continue
+  - generic [ref=f15e10]:
+    - generic [ref=f15e11]:
+      - generic [ref=f15e12]: Email
+      - textbox "Email" [active] [ref=f15e13]
+    - generic [ref=f15e14]:
+      - generic [ref=f15e15]: Password
+      - textbox "Password" [ref=f15e16]
+    - generic [ref=f15e17] [cursor=pointer]:
+      - checkbox "Keep me signed in" [ref=f15e18]
+      - generic [ref=f15e19]: Keep me signed in
+    - button "Sign in" [ref=f15e20]

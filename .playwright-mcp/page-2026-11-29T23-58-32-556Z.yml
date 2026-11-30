@@ -1,0 +1,80 @@
+- generic [ref=f15e22]:
+  - banner [ref=f15e23]:
+    - button "Open menu" [ref=f15e24]
+    - generic [ref=f15e26]: Pulsar POS
+  - main [ref=f15e27]:
+    - generic [ref=f15e29]:
+      - heading "Reports" [level=1] [ref=f15e30]
+      - paragraph [ref=f15e31]: Every report can be filtered and exported to CSV.
+    - generic [ref=f15e32]:
+      - generic [ref=f15e33]:
+        - heading "Money" [level=2] [ref=f15e34]
+        - generic [ref=f15e37]:
+          - link [ref=f15e38] [cursor=pointer]:
+            - /url: /reports/financial
+            - generic [ref=f15e44]:
+              - paragraph [ref=f15e45]: Financial dashboard
+              - paragraph [ref=f15e46]: Today and this month at a glance.
+          - link [ref=f15e47] [cursor=pointer]:
+            - /url: /reports/sales
+            - generic [ref=f15e53]:
+              - paragraph [ref=f15e54]: Sales
+              - paragraph [ref=f15e55]: Net sales and profit by day, product, customer and more.
+          - link [ref=f15e56] [cursor=pointer]:
+            - /url: /reports/profit-and-loss
+            - generic [ref=f15e63]:
+              - paragraph [ref=f15e64]: Profit and loss
+              - paragraph [ref=f15e65]: Sales, cost, expenses and net income against the previous period.
+          - link [ref=f15e66] [cursor=pointer]:
+            - /url: /reports/receivables
+            - generic [ref=f15e74]:
+              - paragraph [ref=f15e75]: Receivables aging
+              - paragraph [ref=f15e76]: Who owes what, and how late.
+          - link [ref=f15e77] [cursor=pointer]:
+            - /url: /reports/daily
+            - generic [ref=f15e82]:
+              - paragraph [ref=f15e83]: Daily transactions
+              - paragraph [ref=f15e84]: Everything that happened on one day.
+      - generic [ref=f15e85]:
+        - heading "Stock and buying" [level=2] [ref=f15e86]
+        - generic [ref=f15e89]:
+          - link [ref=f15e90] [cursor=pointer]:
+            - /url: /reports/inventory
+            - generic [ref=f15e103]:
+              - paragraph [ref=f15e104]: Inventory
+              - paragraph [ref=f15e105]: Stock on hand, value, low stock and slow movers.
+          - link [ref=f15e106] [cursor=pointer]:
+            - /url: /reports/supplier-prices
+            - generic [ref=f15e112]:
+              - paragraph [ref=f15e113]: Supplier prices
+              - paragraph [ref=f15e114]: Cheapest and dearest supplier per product.
+      - generic [ref=f15e115]:
+        - heading "Distribution" [level=2] [ref=f15e116]
+        - generic [ref=f15e119]:
+          - link [ref=f15e120] [cursor=pointer]:
+            - /url: /reports/routes
+            - generic [ref=f15e127]:
+              - paragraph [ref=f15e128]: Route performance
+              - paragraph [ref=f15e129]: Visits, deliveries, sales and collections per route.
+          - link [ref=f15e130] [cursor=pointer]:
+            - /url: /reports/deliveries
+            - generic [ref=f15e138]:
+              - paragraph [ref=f15e139]: Delivery success
+              - paragraph [ref=f15e140]: Delivered versus failed, by driver and by day.
+          - link [ref=f15e141] [cursor=pointer]:
+            - /url: /reports/collections
+            - generic [ref=f15e150]:
+              - paragraph [ref=f15e151]: Collection efficiency
+              - paragraph [ref=f15e152]: How much of what fell due was collected.
+          - link [ref=f15e153] [cursor=pointer]:
+            - /url: /reports/van-stock
+            - generic [ref=f15e161]:
+              - paragraph [ref=f15e162]: Van stock
+              - paragraph [ref=f15e163]: What each van loaded, sold and brought back.
+      - generic [ref=f15e164]:
+        - heading "Build your own" [level=2] [ref=f15e165]
+        - link [ref=f15e169] [cursor=pointer]:
+          - /url: /reports/builder
+          - generic [ref=f15e174]:
+            - paragraph [ref=f15e175]: Report builder
+            - paragraph [ref=f15e176]: Pick a dataset, group it up to two ways, choose the numbers.

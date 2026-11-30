@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button';
 /**
  * Finger or mouse signature capture. Reports a PNG data URL, or null when cleared.
  */
-export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
+export function SignaturePad({
+    onChange,
+}: {
+    onChange: (dataUrl: string | null) => void;
+}) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const drawing = useRef(false);
     const hasInk = useRef(false);
@@ -95,7 +99,12 @@ export function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) 
                 onPointerLeave={end}
                 aria-label="Signature area"
             />
-            <Button variant="ghost" size="sm" className="self-end" onClick={clear}>
+            <Button
+                variant="ghost"
+                size="sm"
+                className="self-end"
+                onClick={clear}
+            >
                 <Eraser />
                 Clear signature
             </Button>

@@ -20,6 +20,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\RegisterSessionController;
 use App\Http\Controllers\RemittanceController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SalePaymentController;
@@ -225,6 +226,22 @@ Route::middleware('auth')->group(function () {
         Route::post('customers/{customer}/collect', [FieldController::class, 'storeCollection'])->name('collect.store');
         Route::get('van-sale', [FieldController::class, 'vanSale'])->name('van-sale');
         Route::post('van-sale', [FieldController::class, 'storeVanSale'])->name('van-sale.store');
+    });
+
+    Route::middleware('can:reports.view')->prefix('reports')->name('reports.')->controller(ReportController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('financial', 'financial')->name('financial');
+        Route::get('sales', 'sales')->name('sales');
+        Route::get('profit-and-loss', 'profitLoss')->name('profit-and-loss');
+        Route::get('receivables', 'receivables')->name('receivables');
+        Route::get('daily', 'daily')->name('daily');
+        Route::get('inventory', 'inventory')->name('inventory');
+        Route::get('supplier-prices', 'supplierPrices')->name('supplier-prices');
+        Route::get('routes', 'routes')->name('routes');
+        Route::get('deliveries', 'deliveries')->name('deliveries');
+        Route::get('collections', 'collections')->name('collections');
+        Route::get('van-stock', 'vanStock')->name('van-stock');
+        Route::get('builder', 'builder')->name('builder');
     });
 
     Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');

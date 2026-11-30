@@ -31,7 +31,10 @@ export function TripFields({
     showRoute = true,
 }: {
     data: TripFormData;
-    setData: <K extends keyof TripFormData>(key: K, value: TripFormData[K]) => void;
+    setData: <K extends keyof TripFormData>(
+        key: K,
+        value: TripFormData[K],
+    ) => void;
     errors: Partial<Record<keyof TripFormData, string>>;
     options: TripOptions;
     showRoute?: boolean;
@@ -41,8 +44,18 @@ export function TripFields({
     return (
         <div className="grid gap-4 sm:grid-cols-2">
             {showRoute && (
-                <Field label="Route" error={errors.route_id} hint="Copies the route's stops onto the trip." className="sm:col-span-2">
-                    <Select value={data.route_id} onChange={(e) => setData('route_id', toId(e.target.value))}>
+                <Field
+                    label="Route"
+                    error={errors.route_id}
+                    hint="Copies the route's stops onto the trip."
+                    className="sm:col-span-2"
+                >
+                    <Select
+                        value={data.route_id}
+                        onChange={(e) =>
+                            setData('route_id', toId(e.target.value))
+                        }
+                    >
                         <option value="">No route (deliveries only)</option>
                         {options.routes.map((route) => (
                             <option key={route.id} value={route.id}>
@@ -53,10 +66,19 @@ export function TripFields({
                 </Field>
             )}
             <Field label="Date" error={errors.trip_date} required>
-                <Input type="date" value={data.trip_date} onChange={(e) => setData('trip_date', e.target.value)} />
+                <Input
+                    type="date"
+                    value={data.trip_date}
+                    onChange={(e) => setData('trip_date', e.target.value)}
+                />
             </Field>
             <Field label="Load from" error={errors.warehouse_id} required>
-                <Select value={data.warehouse_id} onChange={(e) => setData('warehouse_id', toId(e.target.value))}>
+                <Select
+                    value={data.warehouse_id}
+                    onChange={(e) =>
+                        setData('warehouse_id', toId(e.target.value))
+                    }
+                >
                     {options.warehouses.map((warehouse) => (
                         <option key={warehouse.id} value={warehouse.id}>
                             {warehouse.name}
@@ -65,7 +87,12 @@ export function TripFields({
                 </Select>
             </Field>
             <Field label="Vehicle" error={errors.vehicle_id}>
-                <Select value={data.vehicle_id} onChange={(e) => setData('vehicle_id', toId(e.target.value))}>
+                <Select
+                    value={data.vehicle_id}
+                    onChange={(e) =>
+                        setData('vehicle_id', toId(e.target.value))
+                    }
+                >
                     <option value="">None</option>
                     {options.vehicles.map((vehicle) => (
                         <option key={vehicle.id} value={vehicle.id}>
@@ -75,7 +102,10 @@ export function TripFields({
                 </Select>
             </Field>
             <Field label="Driver" error={errors.driver_id}>
-                <Select value={data.driver_id} onChange={(e) => setData('driver_id', toId(e.target.value))}>
+                <Select
+                    value={data.driver_id}
+                    onChange={(e) => setData('driver_id', toId(e.target.value))}
+                >
                     <option value="">Not assigned</option>
                     {options.agents
                         .filter((agent) => agent.is_driver)
@@ -87,7 +117,10 @@ export function TripFields({
                 </Select>
             </Field>
             <Field label="Helper" error={errors.helper_id}>
-                <Select value={data.helper_id} onChange={(e) => setData('helper_id', toId(e.target.value))}>
+                <Select
+                    value={data.helper_id}
+                    onChange={(e) => setData('helper_id', toId(e.target.value))}
+                >
                     <option value="">None</option>
                     {options.agents.map((agent) => (
                         <option key={agent.id} value={agent.id}>
@@ -96,8 +129,16 @@ export function TripFields({
                     ))}
                 </Select>
             </Field>
-            <Field label="Sales agent / collector" error={errors.sales_agent_id}>
-                <Select value={data.sales_agent_id} onChange={(e) => setData('sales_agent_id', toId(e.target.value))}>
+            <Field
+                label="Sales agent / collector"
+                error={errors.sales_agent_id}
+            >
+                <Select
+                    value={data.sales_agent_id}
+                    onChange={(e) =>
+                        setData('sales_agent_id', toId(e.target.value))
+                    }
+                >
                     <option value="">None</option>
                     {options.agents.map((agent) => (
                         <option key={agent.id} value={agent.id}>
@@ -107,7 +148,11 @@ export function TripFields({
                 </Select>
             </Field>
             <Field label="Notes" error={errors.notes} className="sm:col-span-2">
-                <Textarea rows={2} value={data.notes} onChange={(e) => setData('notes', e.target.value)} />
+                <Textarea
+                    rows={2}
+                    value={data.notes}
+                    onChange={(e) => setData('notes', e.target.value)}
+                />
             </Field>
         </div>
     );

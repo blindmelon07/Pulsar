@@ -1,5 +1,5 @@
-import { router, useForm } from '@inertiajs/react';
-import { Ban, CreditCard, Printer, Undo2 } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { Ban, CreditCard, Printer, Truck, Undo2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -12,7 +12,9 @@ import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
+import { show as showDelivery } from '@/routes/deliveries';
 import { index, receipt } from '@/routes/sales';
+import { store as storeDelivery } from '@/routes/sales/deliveries';
 import { store as storePayment } from '@/routes/sales/payments';
 import { store as storeReturn } from '@/routes/sales/returns';
 import { store as storeVoidRequest } from '@/routes/sales/void-requests';
@@ -433,6 +435,7 @@ export default function SaleShow({
     returns,
     voidRequests,
     can,
+    deliveries,
     paymentMethods,
     refundModes,
 }: {
@@ -446,7 +449,14 @@ export default function SaleShow({
         return: boolean;
         requestVoid: boolean;
         approveVoid: boolean;
+        deliver: boolean;
     };
+    deliveries: {
+        id: number;
+        number: string;
+        status_label: string;
+        trip: string | null;
+    }[];
     paymentMethods: Option[];
     refundModes: Option[];
 }) {
@@ -529,6 +539,17 @@ export default function SaleShow({
                             >
                                 <Ban />
                                 Request void
+                            </Button>
+                        )}
+                        {can.deliver && (
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    router.post(storeDelivery.url(sale.id))
+                                }
+                            >
+                                <Truck />
+                                Create delivery
                             </Button>
                         )}
                     </>
@@ -780,6 +801,32 @@ export default function SaleShow({
                             )}
                         </CardBody>
                     </Card>
+
+                    {deliveries.length > 0 && (
+                        <Card>
+                            <CardHeader title="Deliveries" />
+                            <ul className="divide-y divide-slate-100 text-sm">
+                                {deliveries.map((delivery) => (
+                                    <li
+                                        key={delivery.id}
+                                        className="flex items-center justify-between px-5 py-2.5"
+                                    >
+                                        <Link
+                                            href={showDelivery.url(delivery.id)}
+                                            className="font-medium text-primary hover:underline"
+                                        >
+                                            {delivery.number}
+                                        </Link>
+                                        <span className="text-slate-500">
+                                            {delivery.status_label}
+                                            {delivery.trip &&
+                                                ` · ${delivery.trip}`}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
 
                     {voidRequests.length > 0 && (
                         <Card>

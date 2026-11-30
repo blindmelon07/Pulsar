@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +25,11 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        /** @var User $user */
+        $user = $request->user();
+        $isFieldOnly = $user->getRoleNames()->all() === [Role::Agent->value] && $user->agent()->exists();
+
+        return redirect()->intended(route($isFieldOnly ? 'field.home' : 'dashboard', absolute: false));
     }
 
     public function destroy(Request $request): RedirectResponse

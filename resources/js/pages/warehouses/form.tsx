@@ -11,17 +11,29 @@ import type { Option, Warehouse, WarehouseType } from '@/types';
 export default function WarehouseForm({
     warehouse,
     types,
+    vehicles,
 }: {
     warehouse: Warehouse | null;
     types: Option[];
+    vehicles: { id: number; plate_number: string; name: string }[];
 }) {
-    const { data, setData, post, put, processing, errors } = useForm({
-        code: warehouse?.code ?? '',
-        name: warehouse?.name ?? '',
-        type: warehouse?.type ?? ('main' as WarehouseType),
-        address: warehouse?.address ?? '',
-        is_active: warehouse?.is_active ?? true,
-    });
+    const { data, setData, post, put, processing, errors, transform } = useForm(
+        {
+            code: warehouse?.code ?? '',
+            name: warehouse?.name ?? '',
+            type: warehouse?.type ?? ('main' as WarehouseType),
+            vehicle_id: warehouse?.vehicle_id ?? ('' as number | ''),
+            address: warehouse?.address ?? '',
+            is_active: warehouse?.is_active ?? true,
+        },
+    );
+    transform((current) => ({
+        ...current,
+        vehicle_id:
+            current.type === 'van' && current.vehicle_id
+                ? current.vehicle_id
+                : null,
+    }));
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -116,10 +128,44 @@ export default function WarehouseForm({
                             </Field>
                         )}
                         {data.type === 'van' && (
-                            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">
-                                Linking a van to a vehicle and driver comes with
-                                the fleet and routing module.
-                            </p>
+                            <Field
+                                label="Vehicle"
+                                htmlFor="vehicle_id"
+                                error={
+                                    (
+                                        errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).vehicle_id
+                                }
+                                hint="The vehicle this stock rides in. Assign the van to an agent on their profile for van sales."
+                                className="sm:col-span-2"
+                            >
+                                <Select
+                                    id="vehicle_id"
+                                    value={data.vehicle_id}
+                                    onChange={(e) =>
+                                        setData(
+                                            'vehicle_id',
+                                            e.target.value
+                                                ? Number(e.target.value)
+                                                : '',
+                                        )
+                                    }
+                                >
+                                    <option value="">Not linked</option>
+                                    {vehicles.map((vehicle) => (
+                                        <option
+                                            key={vehicle.id}
+                                            value={vehicle.id}
+                                        >
+                                            {vehicle.plate_number}{' '}
+                                            {vehicle.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
                         )}
                         <Checkbox
                             id="is_active"

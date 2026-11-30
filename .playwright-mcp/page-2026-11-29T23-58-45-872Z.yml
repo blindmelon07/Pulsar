@@ -1,0 +1,507 @@
+- generic [ref=f16e3]:
+  - complementary [ref=f16e4]:
+    - generic [ref=f16e5]:
+      - generic [ref=f16e6]:
+        - generic [ref=f16e7]: P
+        - generic [ref=f16e8]: Pulsar POS
+      - navigation [ref=f16e9]:
+        - generic [ref=f16e10]:
+          - paragraph [ref=f16e11]: Overview
+          - list [ref=f16e12]:
+            - listitem [ref=f16e13]:
+              - link "Dashboard" [ref=f16e14] [cursor=pointer]:
+                - /url: /dashboard
+            - listitem [ref=f16e20]:
+              - link "Field app" [ref=f16e21] [cursor=pointer]:
+                - /url: /field
+        - generic [ref=f16e24]:
+          - paragraph [ref=f16e25]: Sales
+          - list [ref=f16e26]:
+            - listitem [ref=f16e27]:
+              - link "POS" [ref=f16e28] [cursor=pointer]:
+                - /url: /pos
+            - listitem [ref=f16e34]:
+              - link "Sales" [ref=f16e35] [cursor=pointer]:
+                - /url: /sales
+            - listitem [ref=f16e39]:
+              - link "Quotations" [ref=f16e40] [cursor=pointer]:
+                - /url: /quotations
+            - listitem [ref=f16e44]:
+              - link "Void requests" [ref=f16e45] [cursor=pointer]:
+                - /url: /void-requests
+            - listitem [ref=f16e49]:
+              - link "Register sessions" [ref=f16e50] [cursor=pointer]:
+                - /url: /register-sessions
+            - listitem [ref=f16e54]:
+              - link "Registers" [ref=f16e55] [cursor=pointer]:
+                - /url: /registers
+        - generic [ref=f16e58]:
+          - paragraph [ref=f16e59]: Catalog
+          - list [ref=f16e60]:
+            - listitem [ref=f16e61]:
+              - link "Products" [ref=f16e62] [cursor=pointer]:
+                - /url: /products
+            - listitem [ref=f16e67]:
+              - link "Categories" [ref=f16e68] [cursor=pointer]:
+                - /url: /categories
+            - listitem [ref=f16e73]:
+              - link "Units" [ref=f16e74] [cursor=pointer]:
+                - /url: /units
+        - generic [ref=f16e81]:
+          - paragraph [ref=f16e82]: Inventory
+          - list [ref=f16e83]:
+            - listitem [ref=f16e84]:
+              - link "Stock levels" [ref=f16e85] [cursor=pointer]:
+                - /url: /stock
+            - listitem [ref=f16e96]:
+              - link "Adjust stock" [ref=f16e97] [cursor=pointer]:
+                - /url: /stock/adjust
+            - listitem [ref=f16e101]:
+              - link "Movements" [ref=f16e102] [cursor=pointer]:
+                - /url: /stock/movements
+            - listitem [ref=f16e106]:
+              - link "Warehouses" [ref=f16e107] [cursor=pointer]:
+                - /url: /warehouses
+            - listitem [ref=f16e111]:
+              - link "Transfers" [ref=f16e112] [cursor=pointer]:
+                - /url: /stock-transfers
+            - listitem [ref=f16e116]:
+              - link "Cycle counts" [ref=f16e117] [cursor=pointer]:
+                - /url: /stock-counts
+        - generic [ref=f16e122]:
+          - paragraph [ref=f16e123]: Distribution
+          - list [ref=f16e124]:
+            - listitem [ref=f16e125]:
+              - link "Trips" [ref=f16e126] [cursor=pointer]:
+                - /url: /trips
+            - listitem [ref=f16e129]:
+              - link "Deliveries" [ref=f16e130] [cursor=pointer]:
+                - /url: /deliveries
+            - listitem [ref=f16e136]:
+              - link "Routes" [ref=f16e137] [cursor=pointer]:
+                - /url: /delivery-routes
+            - listitem [ref=f16e142]:
+              - link "Remittances" [ref=f16e143] [cursor=pointer]:
+                - /url: /remittances
+            - listitem [ref=f16e150]:
+              - link "Cheques" [ref=f16e151] [cursor=pointer]:
+                - /url: /cheques
+            - listitem [ref=f16e154]:
+              - link "Agents" [ref=f16e155] [cursor=pointer]:
+                - /url: /agents
+            - listitem [ref=f16e159]:
+              - link "Vehicles" [ref=f16e160] [cursor=pointer]:
+                - /url: /vehicles
+            - listitem [ref=f16e165]:
+              - link "Territories" [ref=f16e166] [cursor=pointer]:
+                - /url: /territories
+        - generic [ref=f16e169]:
+          - paragraph [ref=f16e170]: Purchasing & money
+          - list [ref=f16e171]:
+            - listitem [ref=f16e172]:
+              - link "Purchase orders" [ref=f16e173] [cursor=pointer]:
+                - /url: /purchase-orders
+            - listitem [ref=f16e178]:
+              - link "Expenses" [ref=f16e179] [cursor=pointer]:
+                - /url: /expenses
+            - listitem [ref=f16e183]:
+              - link "Expense categories" [ref=f16e184] [cursor=pointer]:
+                - /url: /expense-categories
+        - generic [ref=f16e190]:
+          - paragraph [ref=f16e191]: Reports
+          - list [ref=f16e192]:
+            - listitem [ref=f16e193]:
+              - link "All reports" [ref=f16e194] [cursor=pointer]:
+                - /url: /reports
+            - listitem [ref=f16e197]:
+              - link "Financial dashboard" [ref=f16e198] [cursor=pointer]:
+                - /url: /reports/financial
+            - listitem [ref=f16e202]:
+              - link "Report builder" [ref=f16e203] [cursor=pointer]:
+                - /url: /reports/builder
+        - generic [ref=f16e206]:
+          - paragraph [ref=f16e207]: Parties
+          - list [ref=f16e208]:
+            - listitem [ref=f16e209]:
+              - link "Customers" [ref=f16e210] [cursor=pointer]:
+                - /url: /customers
+            - listitem [ref=f16e215]:
+              - link "Suppliers" [ref=f16e216] [cursor=pointer]:
+                - /url: /suppliers
+      - generic [ref=f16e223]:
+        - generic [ref=f16e237]:
+          - paragraph [ref=f16e238]: Manager User
+          - paragraph [ref=f16e239]: manager
+        - button "Sign out" [ref=f16e240]
+  - main [ref=f16e245]:
+    - generic [ref=f16e247]:
+      - link "Back" [ref=f16e248] [cursor=pointer]:
+        - /url: /reports
+      - heading "Inventory valuation" [level=1] [ref=f16e251]
+      - paragraph [ref=f16e252]: On-hand stock valued at current cost. Slow movers have had no sale in 60 days.
+    - generic [ref=f16e253]:
+      - generic [ref=f16e254]:
+        - generic [ref=f16e255]:
+          - text: Warehouse
+          - combobox "Warehouse" [ref=f16e256]:
+            - option "All warehouses" [selected]
+            - option "Branch 1"
+            - option "Main Warehouse"
+            - option "Van 01"
+        - link "Export CSV" [ref=f16e257] [cursor=pointer]:
+          - /url: /reports/inventory?export=csv
+      - generic [ref=f16e261]:
+        - generic [ref=f16e262]:
+          - paragraph [ref=f16e263]: Stock value
+          - paragraph [ref=f16e264]: ₱2,274,299.86
+        - generic [ref=f16e265]:
+          - paragraph [ref=f16e266]: Products in stock
+          - paragraph [ref=f16e267]: "30"
+        - generic [ref=f16e268]:
+          - paragraph [ref=f16e269]: Low or out of stock
+          - paragraph [ref=f16e270]: "0"
+        - generic [ref=f16e271]:
+          - paragraph [ref=f16e272]: Slow movers
+          - paragraph [ref=f16e273]: "30"
+          - paragraph [ref=f16e274]: Value 2,274,299.86
+      - generic [ref=f16e275]:
+        - heading "Stock value" [level=2] [ref=f16e278]
+        - generic [ref=f16e281]:
+          - img "Stock value chart" [ref=f16e282]:
+            - generic [ref=f16e283]: ₱0
+            - generic [ref=f16e285]: ₱250K
+            - generic [ref=f16e287]: ₱500K
+            - generic [ref=f16e289]: ₱750K
+            - generic [ref=f16e291]: ₱1M
+            - generic [ref=f16e293]: Personal Care
+            - generic [ref=f16e294]: Household
+            - generic [ref=f16e295]: Canned Goods
+            - generic [ref=f16e296]: Beverages
+            - generic [ref=f16e297]: Snacks
+          - generic:
+            - paragraph: Household
+            - paragraph:
+              - generic: ₱775,852.73
+      - table [ref=f16e310]:
+        - rowgroup [ref=f16e311]:
+          - row [ref=f16e312]:
+            - columnheader "SKU" [ref=f16e313]
+            - columnheader "Product" [ref=f16e314]
+            - columnheader "Category" [ref=f16e315]
+            - columnheader "On hand" [ref=f16e316]
+            - columnheader "Unit" [ref=f16e317]
+            - columnheader "Unit cost" [ref=f16e318]
+            - columnheader "Value" [ref=f16e319]
+            - columnheader "Last sold" [ref=f16e320]
+            - columnheader "Status" [ref=f16e321]
+        - rowgroup [ref=f16e322]:
+          - row [ref=f16e323]:
+            - cell "PRD-0025" [ref=f16e324]
+            - cell "Ut Sunt Officiis" [ref=f16e325]
+            - cell "Household" [ref=f16e326]
+            - cell "337" [ref=f16e327]
+            - cell "pc" [ref=f16e328]
+            - cell "₱665.72" [ref=f16e329]
+            - cell "₱224,347.64" [ref=f16e330]
+            - cell "—" [ref=f16e331]
+            - cell "Slow mover" [ref=f16e332]
+          - row [ref=f16e333]:
+            - cell "PRD-0003" [ref=f16e334]
+            - cell "Vitae Debitis Quia" [ref=f16e335]
+            - cell "Personal Care" [ref=f16e336]
+            - cell "336" [ref=f16e337]
+            - cell "pc" [ref=f16e338]
+            - cell "₱661.67" [ref=f16e339]
+            - cell "₱222,321.12" [ref=f16e340]
+            - cell "—" [ref=f16e341]
+            - cell "Slow mover" [ref=f16e342]
+          - row [ref=f16e343]:
+            - cell "PRD-0009" [ref=f16e344]
+            - cell "Ipsam Enim Reiciendis" [ref=f16e345]
+            - cell "Canned Goods" [ref=f16e346]
+            - cell "251" [ref=f16e347]
+            - cell "pc" [ref=f16e348]
+            - cell "₱698.43" [ref=f16e349]
+            - cell "₱175,305.93" [ref=f16e350]
+            - cell "—" [ref=f16e351]
+            - cell "Slow mover" [ref=f16e352]
+          - row [ref=f16e353]:
+            - cell "PRD-0011" [ref=f16e354]
+            - cell "Cumque Est Dolorem" [ref=f16e355]
+            - cell "Personal Care" [ref=f16e356]
+            - cell "173" [ref=f16e357]
+            - cell "pc" [ref=f16e358]
+            - cell "₱852.76" [ref=f16e359]
+            - cell "₱147,527.48" [ref=f16e360]
+            - cell "—" [ref=f16e361]
+            - cell "Slow mover" [ref=f16e362]
+          - row [ref=f16e363]:
+            - cell "PRD-0021" [ref=f16e364]
+            - cell "Aut Ea Omnis" [ref=f16e365]
+            - cell "Canned Goods" [ref=f16e366]
+            - cell "185" [ref=f16e367]
+            - cell "pc" [ref=f16e368]
+            - cell "₱777.92" [ref=f16e369]
+            - cell "₱143,915.20" [ref=f16e370]
+            - cell "—" [ref=f16e371]
+            - cell "Slow mover" [ref=f16e372]
+          - row [ref=f16e373]:
+            - cell "PRD-0028" [ref=f16e374]
+            - cell "Labore Quo Odit" [ref=f16e375]
+            - cell "Household" [ref=f16e376]
+            - cell "263" [ref=f16e377]
+            - cell "pc" [ref=f16e378]
+            - cell "₱499.56" [ref=f16e379]
+            - cell "₱131,384.28" [ref=f16e380]
+            - cell "—" [ref=f16e381]
+            - cell "Slow mover" [ref=f16e382]
+          - row [ref=f16e383]:
+            - cell "PRD-0005" [ref=f16e384]
+            - cell "Fugit Itaque Veniam" [ref=f16e385]
+            - cell "Personal Care" [ref=f16e386]
+            - cell "247" [ref=f16e387]
+            - cell "pc" [ref=f16e388]
+            - cell "₱515.45" [ref=f16e389]
+            - cell "₱127,316.15" [ref=f16e390]
+            - cell "—" [ref=f16e391]
+            - cell "Slow mover" [ref=f16e392]
+          - row [ref=f16e393]:
+            - cell "PRD-0030" [ref=f16e394]
+            - cell "Qui Molestias Rerum" [ref=f16e395]
+            - cell "Personal Care" [ref=f16e396]
+            - cell "281" [ref=f16e397]
+            - cell "pc" [ref=f16e398]
+            - cell "₱439.68" [ref=f16e399]
+            - cell "₱123,550.08" [ref=f16e400]
+            - cell "—" [ref=f16e401]
+            - cell "Slow mover" [ref=f16e402]
+          - row [ref=f16e403]:
+            - cell "PRD-0022" [ref=f16e404]
+            - cell "Molestiae Exercitationem Voluptatem" [ref=f16e405]
+            - cell "Household" [ref=f16e406]
+            - cell "317" [ref=f16e407]
+            - cell "pc" [ref=f16e408]
+            - cell "₱336.56" [ref=f16e409]
+            - cell "₱106,689.52" [ref=f16e410]
+            - cell "—" [ref=f16e411]
+            - cell "Slow mover" [ref=f16e412]
+          - row [ref=f16e413]:
+            - cell "PRD-0002" [ref=f16e414]
+            - cell "Provident Laudantium Numquam" [ref=f16e415]
+            - cell "Household" [ref=f16e416]
+            - cell "399" [ref=f16e417]
+            - cell "pc" [ref=f16e418]
+            - cell "₱234.63" [ref=f16e419]
+            - cell "₱93,617.37" [ref=f16e420]
+            - cell "—" [ref=f16e421]
+            - cell "Slow mover" [ref=f16e422]
+          - row [ref=f16e423]:
+            - cell "PRD-0007" [ref=f16e424]
+            - cell "Molestiae Officiis Occaecati" [ref=f16e425]
+            - cell "Snacks" [ref=f16e426]
+            - cell "230" [ref=f16e427]
+            - cell "pc" [ref=f16e428]
+            - cell "₱389.11" [ref=f16e429]
+            - cell "₱89,495.30" [ref=f16e430]
+            - cell "—" [ref=f16e431]
+            - cell "Slow mover" [ref=f16e432]
+          - row [ref=f16e433]:
+            - cell "PRD-0015" [ref=f16e434]
+            - cell "Tenetur Maiores Deserunt" [ref=f16e435]
+            - cell "Personal Care" [ref=f16e436]
+            - cell "124" [ref=f16e437]
+            - cell "pc" [ref=f16e438]
+            - cell "₱669.81" [ref=f16e439]
+            - cell "₱83,056.44" [ref=f16e440]
+            - cell "—" [ref=f16e441]
+            - cell "Slow mover" [ref=f16e442]
+          - row [ref=f16e443]:
+            - cell "PRD-0024" [ref=f16e444]
+            - cell "Et Fuga Alias" [ref=f16e445]
+            - cell "Beverages" [ref=f16e446]
+            - cell "272" [ref=f16e447]
+            - cell "pc" [ref=f16e448]
+            - cell "₱252.77" [ref=f16e449]
+            - cell "₱68,753.44" [ref=f16e450]
+            - cell "—" [ref=f16e451]
+            - cell "Slow mover" [ref=f16e452]
+          - row [ref=f16e453]:
+            - cell "PRD-0019" [ref=f16e454]
+            - cell "Molestiae Quia Quia" [ref=f16e455]
+            - cell "Household" [ref=f16e456]
+            - cell "217" [ref=f16e457]
+            - cell "pc" [ref=f16e458]
+            - cell "₱302.97" [ref=f16e459]
+            - cell "₱65,744.49" [ref=f16e460]
+            - cell "—" [ref=f16e461]
+            - cell "Slow mover" [ref=f16e462]
+          - row [ref=f16e463]:
+            - cell "PRD-0020" [ref=f16e464]
+            - cell "Et Itaque Quo" [ref=f16e465]
+            - cell "Household" [ref=f16e466]
+            - cell "133" [ref=f16e467]
+            - cell "pc" [ref=f16e468]
+            - cell "₱478.57" [ref=f16e469]
+            - cell "₱63,649.81" [ref=f16e470]
+            - cell "—" [ref=f16e471]
+            - cell "Slow mover" [ref=f16e472]
+          - row [ref=f16e473]:
+            - cell "PRD-0001" [ref=f16e474]
+            - cell "Voluptatem Qui Error" [ref=f16e475]
+            - cell "Canned Goods" [ref=f16e476]
+            - cell "205" [ref=f16e477]
+            - cell "pc" [ref=f16e478]
+            - cell "₱295.88" [ref=f16e479]
+            - cell "₱60,655.40" [ref=f16e480]
+            - cell "—" [ref=f16e481]
+            - cell "Slow mover" [ref=f16e482]
+          - row [ref=f16e483]:
+            - cell "PRD-0010" [ref=f16e484]
+            - cell "Et Ut Ut" [ref=f16e485]
+            - cell "Household" [ref=f16e486]
+            - cell "138" [ref=f16e487]
+            - cell "pc" [ref=f16e488]
+            - cell "₱438.64" [ref=f16e489]
+            - cell "₱60,532.32" [ref=f16e490]
+            - cell "—" [ref=f16e491]
+            - cell "Slow mover" [ref=f16e492]
+          - row [ref=f16e493]:
+            - cell "PRD-0026" [ref=f16e494]
+            - cell "Distinctio Totam Quia" [ref=f16e495]
+            - cell "Canned Goods" [ref=f16e496]
+            - cell "226" [ref=f16e497]
+            - cell "pc" [ref=f16e498]
+            - cell "₱267.23" [ref=f16e499]
+            - cell "₱60,393.98" [ref=f16e500]
+            - cell "—" [ref=f16e501]
+            - cell "Slow mover" [ref=f16e502]
+          - row [ref=f16e503]:
+            - cell "PRD-0017" [ref=f16e504]
+            - cell "Est Ullam Architecto" [ref=f16e505]
+            - cell "Personal Care" [ref=f16e506]
+            - cell "178" [ref=f16e507]
+            - cell "pc" [ref=f16e508]
+            - cell "₱261.99" [ref=f16e509]
+            - cell "₱46,634.22" [ref=f16e510]
+            - cell "—" [ref=f16e511]
+            - cell "Slow mover" [ref=f16e512]
+          - row [ref=f16e513]:
+            - cell "PRD-0016" [ref=f16e514]
+            - cell "Quis At Eos" [ref=f16e515]
+            - cell "Beverages" [ref=f16e516]
+            - cell "83" [ref=f16e517]
+            - cell "pc" [ref=f16e518]
+            - cell "₱374.80" [ref=f16e519]
+            - cell "₱31,108.40" [ref=f16e520]
+            - cell "—" [ref=f16e521]
+            - cell "Slow mover" [ref=f16e522]
+          - row [ref=f16e523]:
+            - cell "PRD-0023" [ref=f16e524]
+            - cell "Beatae In Qui" [ref=f16e525]
+            - cell "Household" [ref=f16e526]
+            - cell "180" [ref=f16e527]
+            - cell "pc" [ref=f16e528]
+            - cell "₱137.50" [ref=f16e529]
+            - cell "₱24,750.00" [ref=f16e530]
+            - cell "—" [ref=f16e531]
+            - cell "Slow mover" [ref=f16e532]
+          - row [ref=f16e533]:
+            - cell "PRD-0008" [ref=f16e534]
+            - cell "Ut Ducimus Deserunt" [ref=f16e535]
+            - cell "Personal Care" [ref=f16e536]
+            - cell "64" [ref=f16e537]
+            - cell "pc" [ref=f16e538]
+            - cell "₱386.56" [ref=f16e539]
+            - cell "₱24,739.84" [ref=f16e540]
+            - cell "—" [ref=f16e541]
+            - cell "Slow mover" [ref=f16e542]
+          - row [ref=f16e543]:
+            - cell "PRD-0014" [ref=f16e544]
+            - cell "Est Quidem Ut" [ref=f16e545]
+            - cell "Canned Goods" [ref=f16e546]
+            - cell "63" [ref=f16e547]
+            - cell "pc" [ref=f16e548]
+            - cell "₱370.37" [ref=f16e549]
+            - cell "₱23,333.31" [ref=f16e550]
+            - cell "—" [ref=f16e551]
+            - cell "Slow mover" [ref=f16e552]
+          - row [ref=f16e553]:
+            - cell "PRD-0018" [ref=f16e554]
+            - cell "Eligendi Repudiandae Exercitationem" [ref=f16e555]
+            - cell "Personal Care" [ref=f16e556]
+            - cell "193" [ref=f16e557]
+            - cell "pc" [ref=f16e558]
+            - cell "₱100.31" [ref=f16e559]
+            - cell "₱19,359.83" [ref=f16e560]
+            - cell "—" [ref=f16e561]
+            - cell "Slow mover" [ref=f16e562]
+          - row [ref=f16e563]:
+            - cell "PRD-0004" [ref=f16e564]
+            - cell "Magni Earum Eveniet" [ref=f16e565]
+            - cell "Beverages" [ref=f16e566]
+            - cell "261" [ref=f16e567]
+            - cell "pc" [ref=f16e568]
+            - cell "₱51.98" [ref=f16e569]
+            - cell "₱13,566.78" [ref=f16e570]
+            - cell "—" [ref=f16e571]
+            - cell "Slow mover" [ref=f16e572]
+          - row [ref=f16e573]:
+            - cell "PRD-0027" [ref=f16e574]
+            - cell "Distinctio Facilis Laudantium" [ref=f16e575]
+            - cell "Snacks" [ref=f16e576]
+            - cell "37" [ref=f16e577]
+            - cell "pc" [ref=f16e578]
+            - cell "₱318.69" [ref=f16e579]
+            - cell "₱11,791.53" [ref=f16e580]
+            - cell "—" [ref=f16e581]
+            - cell "Slow mover" [ref=f16e582]
+          - row [ref=f16e583]:
+            - cell "PRD-0012" [ref=f16e584]
+            - cell "Consequatur Nam Incidunt" [ref=f16e585]
+            - cell "Snacks" [ref=f16e586]
+            - cell "41" [ref=f16e587]
+            - cell "pc" [ref=f16e588]
+            - cell "₱257.03" [ref=f16e589]
+            - cell "₱10,538.23" [ref=f16e590]
+            - cell "—" [ref=f16e591]
+            - cell "Slow mover" [ref=f16e592]
+          - row [ref=f16e593]:
+            - cell "PRD-0013" [ref=f16e594]
+            - cell "Qui At Quaerat" [ref=f16e595]
+            - cell "Canned Goods" [ref=f16e596]
+            - cell "28" [ref=f16e597]
+            - cell "pc" [ref=f16e598]
+            - cell "₱313.29" [ref=f16e599]
+            - cell "₱8,772.12" [ref=f16e600]
+            - cell "—" [ref=f16e601]
+            - cell "Slow mover" [ref=f16e602]
+          - row [ref=f16e603]:
+            - cell "PRD-0029" [ref=f16e604]
+            - cell "Quos Error Sed" [ref=f16e605]
+            - cell "Canned Goods" [ref=f16e606]
+            - cell "23" [ref=f16e607]
+            - cell "pc" [ref=f16e608]
+            - cell "₱274.45" [ref=f16e609]
+            - cell "₱6,312.35" [ref=f16e610]
+            - cell "—" [ref=f16e611]
+            - cell "Slow mover" [ref=f16e612]
+          - row [ref=f16e613]:
+            - cell "PRD-0006" [ref=f16e614]
+            - cell "Qui Odit Dignissimos" [ref=f16e615]
+            - cell "Household" [ref=f16e616]
+            - cell "287" [ref=f16e617]
+            - cell "pc" [ref=f16e618]
+            - cell "₱17.90" [ref=f16e619]
+            - cell "₱5,137.30" [ref=f16e620]
+            - cell "—" [ref=f16e621]
+            - cell "Slow mover" [ref=f16e622]
+          - row [ref=f16e623]:
+            - cell "Total" [ref=f16e624]
+            - cell "—" [ref=f16e625]
+            - cell "—" [ref=f16e626]
+            - cell "—" [ref=f16e627]
+            - cell "—" [ref=f16e628]
+            - cell "—" [ref=f16e629]
+            - cell "₱2,274,299.86" [ref=f16e630]
+            - cell "—" [ref=f16e631]
+            - cell "—" [ref=f16e632]

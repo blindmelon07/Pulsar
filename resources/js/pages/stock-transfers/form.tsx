@@ -1,4 +1,7 @@
-import type { TransferProduct, TransferWarehouse } from '@/components/distribution/transfer-editor';
+import type {
+    TransferProduct,
+    TransferWarehouse,
+} from '@/components/distribution/transfer-editor';
 import { TransferEditor } from '@/components/distribution/transfer-editor';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardBody } from '@/components/ui/card';
@@ -15,7 +18,11 @@ export default function StockTransferCreate({
 }) {
     return (
         <>
-            <PageHeader title="New stock transfer" description="Saved as a draft. Dispatch it when the goods leave." backHref={index.url()} />
+            <PageHeader
+                title="New stock transfer"
+                description="Saved as a draft. Dispatch it when the goods leave."
+                backHref={index.url()}
+            />
             <Card className="max-w-3xl">
                 <CardBody>
                     <TransferEditor
@@ -23,7 +30,15 @@ export default function StockTransferCreate({
                         method="post"
                         warehouses={warehouses}
                         products={products}
-                        initial={{ from_warehouse_id: warehouses.find((warehouse) => warehouse.type === 'main')?.id ?? '', to_warehouse_id: defaults.to_warehouse_id ?? '', notes: '', items: [{ product_id: '', quantity: '' }] }}
+                        initial={{
+                            from_warehouse_id:
+                                warehouses.find(
+                                    (warehouse) => warehouse.type === 'main',
+                                )?.id ?? '',
+                            to_warehouse_id: defaults.to_warehouse_id ?? '',
+                            notes: '',
+                            items: [{ product_id: '', quantity: '' }],
+                        }}
                     />
                 </CardBody>
             </Card>

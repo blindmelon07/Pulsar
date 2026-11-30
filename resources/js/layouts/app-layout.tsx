@@ -26,6 +26,20 @@ import {
     FolderTree,
     PackagePlus,
     X,
+    ArrowRightLeft,
+    ClipboardCheck,
+    Car,
+    HandCoins,
+    Landmark,
+    Map,
+    PackageCheck,
+    Route as RouteIcon,
+    Smartphone,
+    UserRound,
+    Navigation,
+    ChartColumn,
+    ChartPie,
+    Table2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -53,6 +67,22 @@ import { index as warehousesIndex } from '@/routes/warehouses';
 import { index as expenseCategoriesIndex } from '@/routes/expense-categories';
 import { index as expensesIndex } from '@/routes/expenses';
 import { index as purchaseOrdersIndex } from '@/routes/purchase-orders';
+import { index as agentsIndex } from '@/routes/agents';
+import { index as chequesIndex } from '@/routes/cheques';
+import { index as deliveriesIndex } from '@/routes/deliveries';
+import { index as deliveryRoutesIndex } from '@/routes/delivery-routes';
+import { home as fieldHome } from '@/routes/field';
+import { index as remittancesIndex } from '@/routes/remittances';
+import { index as stockCountsIndex } from '@/routes/stock-counts';
+import { index as stockTransfersIndex } from '@/routes/stock-transfers';
+import { index as territoriesIndex } from '@/routes/territories';
+import { index as tripsIndex } from '@/routes/trips';
+import { index as vehiclesIndex } from '@/routes/vehicles';
+import {
+    builder as reportBuilder,
+    financial as financialDashboard,
+    index as reportsIndex,
+} from '@/routes/reports';
 
 type NavItem = {
     label: string;
@@ -71,6 +101,12 @@ const sections: NavSection[] = [
                 label: 'Dashboard',
                 href: dashboard.url(),
                 icon: LayoutDashboard,
+            },
+            {
+                label: 'Field app',
+                href: fieldHome.url(),
+                icon: Smartphone,
+                permission: 'field.use',
             },
         ],
     },
@@ -165,6 +201,71 @@ const sections: NavSection[] = [
                 icon: Warehouse,
                 permission: 'warehouses.manage',
             },
+            {
+                label: 'Transfers',
+                href: stockTransfersIndex.url(),
+                icon: ArrowRightLeft,
+                permission: 'transfers.manage',
+            },
+            {
+                label: 'Cycle counts',
+                href: stockCountsIndex.url(),
+                icon: ClipboardCheck,
+                permission: 'counts.manage',
+            },
+        ],
+    },
+    {
+        title: 'Distribution',
+        items: [
+            {
+                label: 'Trips',
+                href: tripsIndex.url(),
+                icon: Navigation,
+                permission: 'trips.manage',
+            },
+            {
+                label: 'Deliveries',
+                href: deliveriesIndex.url(),
+                icon: PackageCheck,
+                permission: 'deliveries.manage',
+            },
+            {
+                label: 'Routes',
+                href: deliveryRoutesIndex.url(),
+                icon: RouteIcon,
+                permission: 'fleet.manage',
+            },
+            {
+                label: 'Remittances',
+                href: remittancesIndex.url(),
+                icon: HandCoins,
+                permission: 'remittances.manage',
+            },
+            {
+                label: 'Cheques',
+                href: chequesIndex.url(),
+                icon: Landmark,
+                permission: 'remittances.manage',
+            },
+            {
+                label: 'Agents',
+                href: agentsIndex.url(),
+                icon: UserRound,
+                permission: 'fleet.manage',
+            },
+            {
+                label: 'Vehicles',
+                href: vehiclesIndex.url(),
+                icon: Car,
+                permission: 'fleet.manage',
+            },
+            {
+                label: 'Territories',
+                href: territoriesIndex.url(),
+                icon: Map,
+                permission: 'fleet.manage',
+            },
         ],
     },
     {
@@ -187,6 +288,29 @@ const sections: NavSection[] = [
                 href: expenseCategoriesIndex.url(),
                 icon: FolderTree,
                 permission: 'expenses.manage',
+            },
+        ],
+    },
+    {
+        title: 'Reports',
+        items: [
+            {
+                label: 'All reports',
+                href: reportsIndex.url(),
+                icon: ChartColumn,
+                permission: 'reports.view',
+            },
+            {
+                label: 'Financial dashboard',
+                href: financialDashboard.url(),
+                icon: ChartPie,
+                permission: 'reports.view',
+            },
+            {
+                label: 'Report builder',
+                href: reportBuilder.url(),
+                icon: Table2,
+                permission: 'reports.view',
             },
         ],
     },

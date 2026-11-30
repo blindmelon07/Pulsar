@@ -2,7 +2,10 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { Plus, Route as RouteIcon } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import type { TripFormData, TripOptions } from '@/components/distribution/trip-fields';
+import type {
+    TripFormData,
+    TripOptions,
+} from '@/components/distribution/trip-fields';
 import { TripFields } from '@/components/distribution/trip-fields';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
@@ -30,14 +33,25 @@ type TripRow = {
     status_label: string;
 };
 
-const tripTones: Record<string, BadgeTone> = { planned: 'gray', picked: 'blue', loaded: 'violet', in_progress: 'amber', completed: 'green', cancelled: 'red' };
+const tripTones: Record<string, BadgeTone> = {
+    planned: 'gray',
+    picked: 'blue',
+    loaded: 'violet',
+    in_progress: 'amber',
+    completed: 'green',
+    cancelled: 'red',
+};
 
 export default function TripsIndex({
     trips,
     filters,
     statuses,
     ...options
-}: TripOptions & { trips: Paginated<TripRow>; filters: { status: string | null; date: string | null }; statuses: Option[] }) {
+}: TripOptions & {
+    trips: Paginated<TripRow>;
+    filters: { status: string | null; date: string | null };
+    statuses: Option[];
+}) {
     const [open, setOpen] = useState(false);
     const form = useForm<TripFormData>({
         route_id: '',
@@ -56,7 +70,11 @@ export default function TripsIndex({
     }
 
     function filter(key: 'status' | 'date', value: string) {
-        router.get(index.url(), { ...filters, [key]: value || undefined }, { preserveState: true, replace: true });
+        router.get(
+            index.url(),
+            { ...filters, [key]: value || undefined },
+            { preserveState: true, replace: true },
+        );
     }
 
     return (
@@ -73,8 +91,18 @@ export default function TripsIndex({
             />
             <Card>
                 <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
-                    <Input type="date" className="sm:w-48" value={filters.date ?? ''} onChange={(e) => filter('date', e.target.value)} aria-label="Date" />
-                    <Select className="sm:w-48" value={filters.status ?? ''} onChange={(e) => filter('status', e.target.value)}>
+                    <Input
+                        type="date"
+                        className="sm:w-48"
+                        value={filters.date ?? ''}
+                        onChange={(e) => filter('date', e.target.value)}
+                        aria-label="Date"
+                    />
+                    <Select
+                        className="sm:w-48"
+                        value={filters.status ?? ''}
+                        onChange={(e) => filter('status', e.target.value)}
+                    >
                         <option value="">All statuses</option>
                         {statuses.map((status) => (
                             <option key={status.value} value={status.value}>
@@ -101,20 +129,35 @@ export default function TripsIndex({
                             {trips.data.map((trip) => (
                                 <TR key={trip.id}>
                                     <TD>
-                                        <Link href={show.url(trip.id)} className="font-medium text-slate-900 hover:text-primary">
+                                        <Link
+                                            href={show.url(trip.id)}
+                                            className="font-medium text-slate-900 hover:text-primary"
+                                        >
                                             {trip.number}
                                         </Link>
-                                        <p className="text-xs text-slate-500">{trip.trip_date}</p>
+                                        <p className="text-xs text-slate-500">
+                                            {trip.trip_date}
+                                        </p>
                                     </TD>
                                     <TD>{trip.route ?? '—'}</TD>
                                     <TD>
                                         {trip.vehicle ?? '—'}
-                                        {trip.driver && <p className="text-xs text-slate-500">{trip.driver}</p>}
+                                        {trip.driver && (
+                                            <p className="text-xs text-slate-500">
+                                                {trip.driver}
+                                            </p>
+                                        )}
                                     </TD>
-                                    <TD className="text-right tabular-nums">{trip.stops_count}</TD>
-                                    <TD className="text-right tabular-nums">{trip.deliveries_count}</TD>
+                                    <TD className="text-right tabular-nums">
+                                        {trip.stops_count}
+                                    </TD>
+                                    <TD className="text-right tabular-nums">
+                                        {trip.deliveries_count}
+                                    </TD>
                                     <TD>
-                                        <Badge tone={tripTones[trip.status]}>{trip.status_label}</Badge>
+                                        <Badge tone={tripTones[trip.status]}>
+                                            {trip.status_label}
+                                        </Badge>
                                     </TD>
                                 </TR>
                             ))}
@@ -123,11 +166,24 @@ export default function TripsIndex({
                 )}
                 <Pagination paginator={trips} />
             </Card>
-            <Dialog open={open} onClose={() => setOpen(false)} title="Plan a trip" className="max-w-2xl">
+            <Dialog
+                open={open}
+                onClose={() => setOpen(false)}
+                title="Plan a trip"
+                className="max-w-2xl"
+            >
                 <form onSubmit={submit} className="flex flex-col gap-4">
-                    <TripFields data={form.data} setData={form.setData} errors={form.errors} options={options} />
+                    <TripFields
+                        data={form.data}
+                        setData={form.setData}
+                        errors={form.errors}
+                        options={options}
+                    />
                     <div className="flex justify-end gap-2">
-                        <Button variant="outline" onClick={() => setOpen(false)}>
+                        <Button
+                            variant="outline"
+                            onClick={() => setOpen(false)}
+                        >
                             Cancel
                         </Button>
                         <Button type="submit" disabled={form.processing}>

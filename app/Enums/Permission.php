@@ -41,6 +41,7 @@ enum Permission: string
     case CountsApprove = 'counts.approve';
     case FieldUse = 'field.use';
     case RemittancesManage = 'remittances.manage';
+    case ReportsView = 'reports.view';
 
     public function label(): string
     {
@@ -79,6 +80,7 @@ enum Permission: string
             self::CountsApprove => 'Approve cycle count variances',
             self::FieldUse => 'Use the field app (deliver, collect, van sales)',
             self::RemittancesManage => 'Receive agent remittances and manage cheques',
+            self::ReportsView => 'View reports, the financial dashboard and the report builder',
         };
     }
 

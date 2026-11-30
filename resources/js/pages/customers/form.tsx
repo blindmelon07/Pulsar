@@ -7,14 +7,16 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
-import { Checkbox, Input, Textarea } from '@/components/ui/input';
+import { Checkbox, Input, Select, Textarea } from '@/components/ui/input';
 import { destroy, index, store, update } from '@/routes/customers';
-import type { Customer } from '@/types';
+import type { Customer, IdName } from '@/types';
 
 export default function CustomerForm({
     customer,
+    areas,
 }: {
     customer: Customer | null;
+    areas: IdName[];
 }) {
     const { data, setData, post, put, processing, errors, transform } = useForm(
         {
@@ -24,6 +26,7 @@ export default function CustomerForm({
             phone: customer?.phone ?? '',
             email: customer?.email ?? '',
             address: customer?.address ?? '',
+            area_id: customer?.area_id ?? ('' as number | ''),
             tin: customer?.tin ?? '',
             payment_terms_days: String(customer?.payment_terms_days ?? 0),
             credit_limit: customer?.credit_limit ?? '0.00',
@@ -192,6 +195,40 @@ export default function CustomerForm({
                                         setData('address', e.target.value)
                                     }
                                 />
+                            </Field>
+                            <Field
+                                label="Area"
+                                htmlFor="area_id"
+                                error={
+                                    (
+                                        errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).area_id
+                                }
+                                hint="Groups customers by territory for routes and agents."
+                                className="sm:col-span-2"
+                            >
+                                <Select
+                                    id="area_id"
+                                    value={data.area_id}
+                                    onChange={(e) =>
+                                        setData(
+                                            'area_id',
+                                            e.target.value
+                                                ? Number(e.target.value)
+                                                : '',
+                                        )
+                                    }
+                                >
+                                    <option value="">No area</option>
+                                    {areas.map((area) => (
+                                        <option key={area.id} value={area.id}>
+                                            {area.name}
+                                        </option>
+                                    ))}
+                                </Select>
                             </Field>
                         </CardBody>
                     </Card>

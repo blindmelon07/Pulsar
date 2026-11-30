@@ -1,0 +1,87 @@
+- generic [ref=f14e4]:
+  - banner [ref=f14e5]:
+    - button "Open menu" [ref=f14e6]
+    - generic [ref=f14e8]: Pulsar POS
+  - main [ref=f14e9]:
+    - generic [ref=f14e10]:
+      - generic [ref=f14e11]:
+        - link "Back" [ref=f14e12] [cursor=pointer]:
+          - /url: /reports
+        - heading "Financial dashboard" [level=1] [ref=f14e15]
+        - paragraph [ref=f14e16]: Live figures. Month figures run from the 1st to today.
+      - link "Profit and loss →" [ref=f14e18] [cursor=pointer]:
+        - /url: /reports/profit-and-loss
+    - generic [ref=f14e19]:
+      - generic [ref=f14e20]:
+        - generic [ref=f14e21]:
+          - paragraph [ref=f14e22]: Sales today
+          - paragraph [ref=f14e23]: ₱0.00
+        - generic [ref=f14e24]:
+          - paragraph [ref=f14e25]: Sales this month
+          - paragraph [ref=f14e26]: ₱0.00
+        - generic [ref=f14e27]:
+          - paragraph [ref=f14e28]: Gross profit this month
+          - paragraph [ref=f14e29]: ₱0.00
+        - generic [ref=f14e30]:
+          - paragraph [ref=f14e31]: Customers owe
+          - paragraph [ref=f14e32]: ₱0.00
+          - paragraph [ref=f14e33]: Overdue 0.00
+        - generic [ref=f14e34]:
+          - paragraph [ref=f14e35]: We owe suppliers
+          - paragraph [ref=f14e36]: ₱0.00
+        - generic [ref=f14e37]:
+          - paragraph [ref=f14e38]: Cash in open drawers
+          - paragraph [ref=f14e39]: ₱0.00
+        - generic [ref=f14e40]:
+          - paragraph [ref=f14e41]: Cheques on hand
+          - paragraph [ref=f14e42]: ₱0.00
+      - generic [ref=f14e43]:
+        - generic [ref=f14e44]:
+          - heading "Net sales, last 30 days" [level=2] [ref=f14e46]
+          - link "Sales report" [ref=f14e47] [cursor=pointer]:
+            - /url: /reports/sales
+        - img "Net sales chart" [ref=f14e50]:
+          - generic [ref=f14e51]: ₱0
+          - generic [ref=f14e53]: ₱0.3
+          - generic [ref=f14e55]: ₱0.5
+          - generic [ref=f14e57]: ₱0.8
+          - generic [ref=f14e59]: ₱1
+          - generic [ref=f14e61]: Oct 31
+          - generic [ref=f14e62]: Nov 3
+          - generic [ref=f14e63]: Nov 6
+          - generic [ref=f14e64]: Nov 9
+          - generic [ref=f14e65]: Nov 12
+          - generic [ref=f14e66]: Nov 15
+          - generic [ref=f14e67]: Nov 18
+          - generic [ref=f14e68]: Nov 21
+          - generic [ref=f14e69]: Nov 24
+          - generic [ref=f14e70]: Nov 27
+      - generic [ref=f14e101]:
+        - generic [ref=f14e102]:
+          - heading "Most profitable products this month" [level=2] [ref=f14e105]
+          - paragraph [ref=f14e106]: No sales yet this month.
+        - generic [ref=f14e107]:
+          - generic [ref=f14e108]:
+            - generic [ref=f14e109]:
+              - heading "Receivables by age" [level=2] [ref=f14e111]
+              - link "Aging report" [ref=f14e112] [cursor=pointer]:
+                - /url: /reports/receivables
+            - generic [ref=f14e113]:
+              - generic [ref=f14e115]:
+                - generic [ref=f14e116]: Current
+                - generic [ref=f14e117]: ₱0.00
+              - generic [ref=f14e120]:
+                - generic [ref=f14e121]: 1–30 days
+                - generic [ref=f14e122]: ₱0.00
+              - generic [ref=f14e125]:
+                - generic [ref=f14e126]: 31–60 days
+                - generic [ref=f14e127]: ₱0.00
+              - generic [ref=f14e130]:
+                - generic [ref=f14e131]: 61–90 days
+                - generic [ref=f14e132]: ₱0.00
+              - generic [ref=f14e135]:
+                - generic [ref=f14e136]: Over 90 days
+                - generic [ref=f14e137]: ₱0.00
+          - generic [ref=f14e139]:
+            - heading "Expenses this month" [level=2] [ref=f14e142]
+            - paragraph [ref=f14e144]: No expenses recorded this month.

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Role;
+use App\Models\Agent;
 use App\Models\User;
 
 it('redirects guests to the sign-in page', function () {
@@ -19,6 +21,14 @@ it('signs in an active user and sends them to the dashboard', function () {
         ->assertRedirect(route('dashboard'));
 
     $this->assertAuthenticatedAs($user);
+});
+
+it('sends field agents straight to the field app', function () {
+    $user = userWithRole(Role::Agent);
+    Agent::factory()->create(['user_id' => $user->id]);
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('field.home'));
 });
 
 it('rejects a wrong password', function () {
