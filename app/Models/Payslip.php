@@ -13,7 +13,8 @@ use Illuminate\Support\Carbon;
  * One employee's pay for a payroll run. Rates and attendance figures are snapshotted when the run is generated.
  *
  * gross_pay = basic + overtime + holiday + rest day + commission + other earnings − absence − tardiness
- * net_pay = gross_pay − SSS − PhilHealth − Pag-IBIG − withholding tax − other deductions
+ * net_pay = gross_pay − SSS − PhilHealth − Pag-IBIG − withholding tax − other deductions − loan deductions
+ * Employer shares are the company's own contributions, recorded for the monthly remittance; they are not taken from pay.
  *
  * @property int $id
  * @property int $payroll_run_id
@@ -43,7 +44,12 @@ use Illuminate\Support\Carbon;
  * @property string $pagibig
  * @property string $withholding_tax
  * @property string $other_deductions
+ * @property string $loan_deductions
  * @property string $net_pay
+ * @property string $sss_employer
+ * @property string $sss_ec
+ * @property string $philhealth_employer
+ * @property string $pagibig_employer
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -51,7 +57,7 @@ use Illuminate\Support\Carbon;
     'payroll_run_id', 'employee_id', 'pay_basis', 'rate', 'daily_rate', 'days_worked', 'paid_leave_days', 'absent_days', 'holiday_days',
     'rest_days_worked', 'late_minutes', 'undertime_minutes', 'overtime_minutes', 'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay',
     'commission', 'other_earnings', 'absence_deduction', 'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig',
-    'withholding_tax', 'other_deductions', 'net_pay',
+    'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay', 'sss_employer', 'sss_ec', 'philhealth_employer', 'pagibig_employer',
 ])]
 class Payslip extends Model
 {
@@ -60,8 +66,13 @@ class Payslip extends Model
      */
     public const MONEY = [
         'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay', 'commission', 'other_earnings', 'absence_deduction',
-        'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig', 'withholding_tax', 'other_deductions', 'net_pay',
+        'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig', 'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay',
     ];
+
+    /**
+     * Employer contribution columns.
+     */
+    public const EMPLOYER = ['sss_employer', 'sss_ec', 'philhealth_employer', 'pagibig_employer'];
 
     /**
      * Get the attributes that should be cast.
@@ -82,7 +93,7 @@ class Payslip extends Model
             'late_minutes' => 'integer',
             'undertime_minutes' => 'integer',
             'overtime_minutes' => 'integer',
-            ...array_fill_keys(self::MONEY, 'decimal:2'),
+            ...array_fill_keys([...self::MONEY, ...self::EMPLOYER], 'decimal:2'),
         ];
     }
 
@@ -100,6 +111,16 @@ class Payslip extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    /**
+     * Loan repayments deducted on this payslip.
+     *
+     * @return HasMany<EmployeeLoanPayment, $this>
+     */
+    public function loanPayments(): HasMany
+    {
+        return $this->hasMany(EmployeeLoanPayment::class);
     }
 
     /**

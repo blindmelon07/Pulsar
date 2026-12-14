@@ -14,14 +14,50 @@ class PayrollContributions
      */
     public function sss(int $monthlyCompensationCents): int
     {
-        /** @var array{employee_rate: float, min_salary_credit: int, max_salary_credit: int, salary_credit_step: int} $sss */
+        return (int) round($this->sssSalaryCredit($monthlyCompensationCents) * (float) config('pulsar.payroll.sss.employee_rate'));
+    }
+
+    /**
+     * Monthly SSS employer share: employer rate × monthly salary credit.
+     */
+    public function sssEmployer(int $monthlyCompensationCents): int
+    {
+        return (int) round($this->sssSalaryCredit($monthlyCompensationCents) * (float) config('pulsar.payroll.sss.employer_rate'));
+    }
+
+    /**
+     * Monthly Employees' Compensation premium, paid by the employer.
+     */
+    public function sssEc(int $monthlyCompensationCents): int
+    {
+        /** @var array{ec_low: int, ec_high: int, ec_threshold: int} $sss */
+        $sss = config('pulsar.payroll.sss');
+
+        return ($this->sssSalaryCredit($monthlyCompensationCents) < $sss['ec_threshold'] ? $sss['ec_low'] : $sss['ec_high']) * 100;
+    }
+
+    /**
+     * Monthly Pag-IBIG employer share on pay up to the maximum fund salary.
+     */
+    public function pagibigEmployer(int $monthlyCompensationCents): int
+    {
+        /** @var array{employer_rate: float, max_fund_salary: int} $pagibig */
+        $pagibig = config('pulsar.payroll.pagibig');
+
+        return (int) round(min($monthlyCompensationCents, $pagibig['max_fund_salary'] * 100) * $pagibig['employer_rate'] / 100);
+    }
+
+    /**
+     * The compensation rounded to the nearest credit step, clamped to the minimum and maximum credit, in pesos.
+     */
+    private function sssSalaryCredit(int $monthlyCompensationCents): int
+    {
+        /** @var array{min_salary_credit: int, max_salary_credit: int, salary_credit_step: int} $sss */
         $sss = config('pulsar.payroll.sss');
         $step = $sss['salary_credit_step'];
-        $compensation = $monthlyCompensationCents / 100;
-        $credit = (int) floor(($compensation + $step / 2) / $step) * $step;
-        $credit = max($sss['min_salary_credit'], min($sss['max_salary_credit'], $credit));
+        $credit = (int) floor(($monthlyCompensationCents / 100 + $step / 2) / $step) * $step;
 
-        return (int) round($credit * $sss['employee_rate']);
+        return max($sss['min_salary_credit'], min($sss['max_salary_credit'], $credit));
     }
 
     /**

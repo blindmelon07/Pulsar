@@ -40,6 +40,7 @@ return [
         'stock_count' => ['prefix' => 'SC-', 'padding' => 6],
         'remittance' => ['prefix' => 'RM-', 'padding' => 6],
         'payroll_run' => ['prefix' => 'PR-', 'padding' => 6],
+        'employee_loan' => ['prefix' => 'LN-', 'padding' => 6],
     ],
 
     /*
@@ -131,6 +132,11 @@ return [
 
         'sss' => [
             'employee_rate' => 5.0,
+            'employer_rate' => 10.0,
+            // Employees' Compensation, paid by the employer: low amount below the credit threshold, high amount from it.
+            'ec_low' => 10,
+            'ec_high' => 30,
+            'ec_threshold' => 15000,
             'min_salary_credit' => 5000,
             'max_salary_credit' => 35000,
             'salary_credit_step' => 500,
@@ -145,6 +151,7 @@ return [
 
         'pagibig' => [
             'employee_rate' => 2.0,
+            'employer_rate' => 2.0,
             'low_income_rate' => 1.0,
             'low_income_threshold' => 1500,
             'max_fund_salary' => 10000,

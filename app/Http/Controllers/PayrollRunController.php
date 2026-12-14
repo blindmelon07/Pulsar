@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PayrollFrequency;
+use App\Models\EmployeeLoanPayment;
 use App\Models\ExpenseCategory;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
@@ -69,7 +70,7 @@ class PayrollRunController extends Controller
 
     public function show(PayrollRun $payrollRun): Response
     {
-        $payrollRun->load(['payslips' => fn ($query) => $query->with(['employee:id,code,first_name,last_name,position', 'adjustments']), 'expense:id,number', 'user:id,name']);
+        $payrollRun->load(['payslips' => fn ($query) => $query->with(['employee:id,code,first_name,last_name,position', 'adjustments', 'loanPayments.loan:id,number,type']), 'expense:id,number', 'user:id,name']);
 
         return Inertia::render('payroll/show', [
             'run' => [
@@ -95,7 +96,7 @@ class PayrollRunController extends Controller
                 ->sortBy(fn (Payslip $payslip): string => $payslip->employee->last_name.' '.$payslip->employee->first_name)
                 ->values()
                 ->map(fn (Payslip $payslip): array => $this->payslipData($payslip)),
-            'totals' => collect(Payslip::MONEY)->mapWithKeys(fn (string $column): array => [
+            'totals' => collect([...Payslip::MONEY, ...Payslip::EMPLOYER])->mapWithKeys(fn (string $column): array => [
                 $column => number_format($payrollRun->payslips->sum(fn (Payslip $payslip): float => (float) $payslip->{$column}), 2, '.', ''),
             ]),
             'expenseCategories' => ExpenseCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'report_group']),
@@ -164,7 +165,7 @@ class PayrollRunController extends Controller
         $payslipId = $request->integer('payslip') ?: null;
         $payrollRun->load(['payslips' => fn ($query) => $query
             ->when($payslipId, fn ($query, int $id) => $query->whereKey($id))
-            ->with(['employee', 'adjustments'])]);
+            ->with(['employee', 'adjustments', 'loanPayments.loan:id,number,type'])]);
 
         return Inertia::render('print/payslips', [
             'company' => config('app.name'),
@@ -203,7 +204,7 @@ class PayrollRunController extends Controller
             'pay_basis_label' => $payslip->pay_basis->label(),
             ...$payslip->only([
                 'rate', 'daily_rate', 'days_worked', 'paid_leave_days', 'absent_days', 'holiday_days', 'rest_days_worked',
-                'late_minutes', 'undertime_minutes', 'overtime_minutes', ...Payslip::MONEY,
+                'late_minutes', 'undertime_minutes', 'overtime_minutes', ...Payslip::MONEY, ...Payslip::EMPLOYER,
             ]),
             'adjustments' => $payslip->adjustments->map(fn (PayslipAdjustment $adjustment): array => [
                 'id' => $adjustment->id,
@@ -211,6 +212,11 @@ class PayrollRunController extends Controller
                 'description' => $adjustment->description,
                 'amount' => $adjustment->amount,
                 'is_taxable' => $adjustment->is_taxable,
+            ]),
+            'loans' => $payslip->loanPayments->map(fn (EmployeeLoanPayment $payment): array => [
+                'id' => $payment->id,
+                'label' => "{$payment->loan->type->label()} {$payment->loan->number}",
+                'amount' => $payment->amount,
             ]),
         ];
     }

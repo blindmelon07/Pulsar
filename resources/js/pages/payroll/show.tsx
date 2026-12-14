@@ -74,7 +74,12 @@ type Totals = Record<
     | 'pagibig'
     | 'withholding_tax'
     | 'other_deductions'
-    | 'net_pay',
+    | 'loan_deductions'
+    | 'net_pay'
+    | 'sss_employer'
+    | 'sss_ec'
+    | 'philhealth_employer'
+    | 'pagibig_employer',
     string
 >;
 
@@ -90,6 +95,19 @@ function otherPay(row: Totals): number {
         Number(row.absence_deduction) -
         Number(row.tardiness_deduction)
     );
+}
+
+function employerShare(row: Totals): number {
+    return (
+        Number(row.sss_employer) +
+        Number(row.sss_ec) +
+        Number(row.philhealth_employer) +
+        Number(row.pagibig_employer)
+    );
+}
+
+function otherDeductions(row: Totals): number {
+    return Number(row.other_deductions) + Number(row.loan_deductions);
 }
 
 function contributions(row: Totals): number {
@@ -305,7 +323,7 @@ function PayDialog({
             open={open}
             onClose={onClose}
             title={`Pay ${run.number}`}
-            description={`Records one expense for the gross payroll of ${formatMoney(run.gross_total)}. Employees receive ${formatMoney(run.net_total)}; ${formatMoney(run.deductions_total)} is withheld for remittance.`}
+            description={`Records one expense for the gross payroll of ${formatMoney(run.gross_total)}. Employees receive ${formatMoney(run.net_total)}; ${formatMoney(run.deductions_total)} is withheld for contributions, tax and loans.`}
         >
             <form onSubmit={submit} className="grid gap-4">
                 <Field
@@ -363,10 +381,12 @@ function Stat({
     label,
     value,
     strong = false,
+    hint,
 }: {
     label: string;
     value: string;
     strong?: boolean;
+    hint?: string;
 }) {
     return (
         <Card className="p-4">
@@ -378,6 +398,7 @@ function Stat({
             >
                 {value}
             </p>
+            {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
         </Card>
     );
 }
@@ -484,7 +505,7 @@ export default function PayrollShow({
                 </Card>
             )}
 
-            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
                 <Stat label="Employees" value={String(payslips.length)} />
                 <Stat label="Gross pay" value={formatMoney(run.gross_total)} />
                 <Stat
@@ -495,6 +516,11 @@ export default function PayrollShow({
                     label="Net pay"
                     value={formatMoney(run.net_total)}
                     strong
+                />
+                <Stat
+                    label="Employer contributions"
+                    value={formatMoney(employerShare(totals))}
+                    hint="SSS, EC, PhilHealth and Pag-IBIG; expensed when remitted"
                 />
             </div>
 
@@ -516,7 +542,7 @@ export default function PayrollShow({
                                 <TH className="text-right">Gross</TH>
                                 <TH className="text-right">SSS/PH/HDMF</TH>
                                 <TH className="text-right">Tax</TH>
-                                <TH className="text-right">Other ded.</TH>
+                                <TH className="text-right">Loans/other</TH>
                                 <TH className="text-right">Net pay</TH>
                             </tr>
                         </THead>
@@ -562,7 +588,7 @@ export default function PayrollShow({
                                         {formatMoney(payslip.withholding_tax)}
                                     </TD>
                                     <TD className="text-right text-slate-500 tabular-nums">
-                                        {formatMoney(payslip.other_deductions)}
+                                        {formatMoney(otherDeductions(payslip))}
                                     </TD>
                                     <TD className="text-right font-semibold tabular-nums">
                                         {formatMoney(payslip.net_pay)}
@@ -590,7 +616,7 @@ export default function PayrollShow({
                                     {formatMoney(totals.withholding_tax)}
                                 </TD>
                                 <TD className="text-right tabular-nums">
-                                    {formatMoney(totals.other_deductions)}
+                                    {formatMoney(otherDeductions(totals))}
                                 </TD>
                                 <TD className="text-right tabular-nums">
                                     {formatMoney(totals.net_pay)}

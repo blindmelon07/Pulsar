@@ -90,6 +90,8 @@ import { index as employeesIndex } from '@/routes/employees';
 import { index as holidaysIndex } from '@/routes/holidays';
 import { index as leavesIndex } from '@/routes/leaves';
 import { index as payrollIndex } from '@/routes/payroll-runs';
+import { index as employeeLoansIndex } from '@/routes/employee-loans';
+import { index as governmentRemittancesIndex } from '@/routes/government-remittances';
 import { show as timeClock } from '@/routes/time-clock';
 import { index as auditLogIndex } from '@/routes/audit-log';
 import {
@@ -342,6 +344,18 @@ const sections: NavSection[] = [
                 label: 'Payroll',
                 href: payrollIndex.url(),
                 icon: Banknote,
+                permission: 'payroll.manage',
+            },
+            {
+                label: 'Cash advances',
+                href: employeeLoansIndex.url(),
+                icon: Wallet,
+                permission: 'payroll.manage',
+            },
+            {
+                label: 'Gov. remittances',
+                href: governmentRemittancesIndex.url(),
+                icon: Landmark,
                 permission: 'payroll.manage',
             },
         ],

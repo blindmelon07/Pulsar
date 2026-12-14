@@ -13,10 +13,13 @@ use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\DeliveryRoute;
 use App\Models\Employee;
+use App\Models\EmployeeLoan;
+use App\Models\EmployeeLoanPayment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FuelLog;
 use App\Models\GoodsReceipt;
+use App\Models\GovernmentRemittance;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\MaintenanceSchedule;
@@ -148,6 +151,9 @@ class AppServiceProvider extends ServiceProvider
             'holiday' => Holiday::class,
             'payroll_run' => PayrollRun::class,
             'payslip_adjustment' => PayslipAdjustment::class,
+            'employee_loan' => EmployeeLoan::class,
+            'employee_loan_payment' => EmployeeLoanPayment::class,
+            'government_remittance' => GovernmentRemittance::class,
             'role' => SpatieRole::class,
         ]);
 

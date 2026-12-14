@@ -45,8 +45,14 @@ export type PayslipData = {
     pagibig: string;
     withholding_tax: string;
     other_deductions: string;
+    loan_deductions: string;
     net_pay: string;
+    sss_employer: string;
+    sss_ec: string;
+    philhealth_employer: string;
+    pagibig_employer: string;
     adjustments: PayslipAdjustment[];
+    loans: { id: number; label: string; amount: string }[];
 };
 
 function Line({
@@ -168,6 +174,13 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
                             key={adjustment.id}
                             label={adjustment.description}
                             value={adjustment.amount}
+                        />
+                    ))}
+                    {payslip.loans.map((loan) => (
+                        <Line
+                            key={`loan-${loan.id}`}
+                            label={loan.label}
+                            value={loan.amount}
                         />
                     ))}
                     <Line

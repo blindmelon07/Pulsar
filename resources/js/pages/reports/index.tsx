@@ -7,6 +7,7 @@ import {
     ChartColumn,
     ChartPie,
     HandCoins,
+    Landmark,
     PackageCheck,
     Route as RouteIcon,
     Scale,
@@ -17,6 +18,8 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
+import { useCan } from '@/hooks/use-can';
+import { index as remittancesIndex } from '@/routes/government-remittances';
 import {
     builder,
     collections,
@@ -37,6 +40,7 @@ type ReportLink = {
     description: string;
     href: string;
     icon: LucideIcon;
+    permission?: string;
 };
 
 const groups: { title: string; reports: ReportLink[] }[] = [
@@ -125,6 +129,19 @@ const groups: { title: string; reports: ReportLink[] }[] = [
         ],
     },
     {
+        title: 'Payroll',
+        reports: [
+            {
+                title: 'Government remittances',
+                description:
+                    'Monthly SSS, PhilHealth, Pag-IBIG and BIR withholding, per employee.',
+                href: remittancesIndex.url(),
+                icon: Landmark,
+                permission: 'payroll.manage',
+            },
+        ],
+    },
+    {
         title: 'Build your own',
         reports: [
             {
@@ -139,6 +156,16 @@ const groups: { title: string; reports: ReportLink[] }[] = [
 ];
 
 export default function ReportsIndex() {
+    const can = useCan();
+    const visibleGroups = groups
+        .map((group) => ({
+            ...group,
+            reports: group.reports.filter(
+                (report) => !report.permission || can(report.permission),
+            ),
+        }))
+        .filter((group) => group.reports.length > 0);
+
     return (
         <>
             <PageHeader
@@ -147,7 +174,7 @@ export default function ReportsIndex() {
             />
 
             <div className="flex flex-col gap-8">
-                {groups.map((group) => (
+                {visibleGroups.map((group) => (
                     <section key={group.title}>
                         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
                             <ChartColumn className="size-4" />

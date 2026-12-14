@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\HolidayType;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
+use App\Enums\LoanStatus;
 use App\Enums\PayBasis;
 use App\Enums\PaymentMethod;
 use App\Enums\PayrollStatus;
 use App\Enums\PayslipAdjustmentKind;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
+use App\Models\EmployeeLoan;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\PayrollRun;
@@ -35,6 +37,7 @@ use Illuminate\Validation\ValidationException;
  * Monthly-paid: basic = monthly salary × share of the month; absences and days outside employment are deducted.
  * Both: worked holidays earn the holiday premium, worked rest days earn the rest-day rate, approved overtime earns
  * the overtime rate, late and undertime minutes are deducted, and agents earn commission on the period's collections.
+ * Active loans and cash advances are then deducted from what is left of the net pay.
  *
  * @phpstan-type RunData array{frequency: string, period_start: string, period_end: string, pay_date: string, notes: string|null}
  * @phpstan-type AdjustmentData array{kind: string, description: string, amount: string, is_taxable: bool}
@@ -103,9 +106,7 @@ class PayrollService
             foreach ($employees as $employee) {
                 $payslip = $existing->get($employee->id);
                 $adjustments = $payslip !== null ? $payslip->adjustments : collect();
-                $attributes = $this->compute($run, $employee, $context, $adjustments);
-
-                Payslip::query()->updateOrCreate(['payroll_run_id' => $run->id, 'employee_id' => $employee->id], $attributes);
+                $this->savePayslip($run, $employee, $this->compute($run, $employee, $context, $adjustments), $payslip);
             }
 
             $this->updateTotals($run);
@@ -202,8 +203,59 @@ class PayrollService
         $run = $payslip->payrollRun;
         $employee = $payslip->employee()->with('agent')->firstOrFail();
 
-        $payslip->update($this->compute($run, $employee, $this->context($run, [$employee->id]), $payslip->adjustments()->get()));
+        $this->savePayslip($run, $employee, $this->compute($run, $employee, $this->context($run, [$employee->id]), $payslip->adjustments()->get()), $payslip);
+        $payslip->refresh();
         $this->updateTotals($run);
+    }
+
+    /**
+     * Save a computed payslip and plan its loan deductions: each active loan that has started by the end of the
+     * period takes its per-period deduction, capped at its balance and at what is left of the net pay.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function savePayslip(PayrollRun $run, Employee $employee, array $attributes, ?Payslip $payslip): Payslip
+    {
+        $payslip ??= Payslip::query()->firstOrNew(['payroll_run_id' => $run->id, 'employee_id' => $employee->id]);
+
+        $remaining = Money::toCents($attributes['net_pay']);
+        $planned = [];
+
+        $loans = EmployeeLoan::query()
+            ->where('employee_id', $employee->id)
+            ->where('status', LoanStatus::Active)
+            ->whereDate('starts_on', '<=', $run->period_end->toDateString())
+            ->orderBy('starts_on')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($loans as $loan) {
+            $amount = min(Money::toCents($loan->deduction_per_period), $loan->balanceCents($payslip->id), max(0, $remaining));
+
+            if ($amount > 0) {
+                $planned[$loan->id] = $amount;
+                $remaining -= $amount;
+            }
+        }
+
+        $payslip->fill([
+            ...$attributes,
+            'loan_deductions' => Money::fromCents(array_sum($planned)),
+            'net_pay' => Money::fromCents($remaining),
+        ])->save();
+
+        $payslip->loanPayments()->delete();
+
+        foreach ($planned as $loanId => $amount) {
+            $payslip->loanPayments()->create([
+                'employee_loan_id' => $loanId,
+                'amount' => Money::fromCents($amount),
+                'paid_on' => $run->pay_date->toDateString(),
+                'notes' => "Payroll {$run->number}",
+            ]);
+        }
+
+        return $payslip;
     }
 
     private function updateTotals(PayrollRun $run): void
@@ -338,12 +390,16 @@ class PayrollService
         $gross = max(0, $basic + $overtimePay + $holidayPay + $restDayPay + $commission + $otherEarnings - $absence - $tardiness);
 
         [$sss, $philhealth, $pagibig, $tax] = [0, 0, 0, 0];
+        [$sssEmployer, $sssEc, $pagibigEmployer] = [0, 0, 0];
 
         if ($employee->has_government_deductions) {
             $share = $frequency->shareOfMonth();
             $sss = (int) round($this->contributions->sss($monthlyCents) * $share);
             $philhealth = (int) round($this->contributions->philhealth($monthlyCents) * $share);
             $pagibig = (int) round($this->contributions->pagibig($monthlyCents) * $share);
+            $sssEmployer = (int) round($this->contributions->sssEmployer($monthlyCents) * $share);
+            $sssEc = (int) round($this->contributions->sssEc($monthlyCents) * $share);
+            $pagibigEmployer = (int) round($this->contributions->pagibigEmployer($monthlyCents) * $share);
             $taxable = max(0, $gross - $nonTaxable - $sss - $philhealth - $pagibig);
             $tax = $this->contributions->withholdingTax($taxable, $frequency->periodsPerYear());
         }
@@ -375,6 +431,10 @@ class PayrollService
             'withholding_tax' => Money::fromCents($tax),
             'other_deductions' => Money::fromCents($otherDeductions),
             'net_pay' => Money::fromCents($gross - $sss - $philhealth - $pagibig - $tax - $otherDeductions),
+            'sss_employer' => Money::fromCents($sssEmployer),
+            'sss_ec' => Money::fromCents($sssEc),
+            'philhealth_employer' => Money::fromCents($philhealth),
+            'pagibig_employer' => Money::fromCents($pagibigEmployer),
         ];
     }
 

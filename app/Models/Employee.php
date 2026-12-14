@@ -143,6 +143,14 @@ class Employee extends Model
     }
 
     /**
+     * @return HasMany<EmployeeLoan, $this>
+     */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(EmployeeLoan::class);
+    }
+
+    /**
      * @return HasMany<Payslip, $this>
      */
     public function payslips(): HasMany
