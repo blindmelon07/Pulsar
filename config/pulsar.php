@@ -13,6 +13,28 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Company (employer) details
+    |--------------------------------------------------------------------------
+    |
+    | Printed on BIR Form 2316 and certificates of employment. The signatory signs
+    | certificates of employment and is the authorized agent on BIR Form 2316.
+    |
+    */
+
+    'company' => [
+        'name' => env('COMPANY_NAME', env('APP_NAME', 'Pulsar')),
+        'tin' => env('COMPANY_TIN'),
+        'rdo' => env('COMPANY_RDO'),
+        'address' => env('COMPANY_ADDRESS'),
+        'zip' => env('COMPANY_ZIP'),
+        'phone' => env('COMPANY_PHONE'),
+        'email' => env('COMPANY_EMAIL'),
+        'signatory_name' => env('COMPANY_SIGNATORY_NAME'),
+        'signatory_title' => env('COMPANY_SIGNATORY_TITLE', 'HR Manager'),
+    ],
+
     'pos' => [
         'max_discount_percent' => (float) env('POS_MAX_DISCOUNT_PERCENT', 10),
     ],

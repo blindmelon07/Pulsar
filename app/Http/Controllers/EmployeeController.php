@@ -10,6 +10,7 @@ use App\Http\Requests\EmployeeRequest;
 use App\Models\Employee;
 use App\Models\PayrollRun;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\CodeGenerator;
 use App\Services\LeaveService;
 use Illuminate\Http\RedirectResponse;
@@ -85,6 +86,38 @@ class EmployeeController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "Employee {$employee->code} added."]);
 
         return to_route('employees.index');
+    }
+
+    /**
+     * Printable certificate of employment. Issuing one is recorded in the audit log.
+     */
+    public function certificate(Request $request, Employee $employee, AuditLogger $audit): Response
+    {
+        $validated = $request->validate([
+            'purpose' => ['nullable', 'string', 'max:255'],
+            'compensation' => ['boolean'],
+        ]);
+        $purpose = $validated['purpose'] ?? null;
+
+        $audit->record('certificate_issued', $employee, 'Certificate of employment issued'.($purpose ? " for {$purpose}" : ''));
+
+        return Inertia::render('print/certificate-of-employment', [
+            'company' => config('pulsar.company'),
+            'employee' => [
+                'name' => $employee->fullName(),
+                'last_name' => $employee->last_name,
+                'position' => $employee->position,
+                'department' => $employee->department,
+                'employment_type' => $employee->employment_type->label(),
+                'hired_on' => $employee->hired_on->toDateString(),
+                'separated_on' => $employee->separated_on?->toDateString(),
+                'pay_basis' => $employee->pay_basis->value,
+                'rate' => $employee->rate,
+            ],
+            'purpose' => $purpose,
+            'show_compensation' => $request->boolean('compensation'),
+            'issued_on' => now()->toDateString(),
+        ]);
     }
 
     public function edit(Employee $employee): Response

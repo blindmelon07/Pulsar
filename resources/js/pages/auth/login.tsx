@@ -21,23 +21,21 @@ export default function Login() {
         <div className="flex min-h-screen items-center justify-center bg-sidebar px-4">
             <Head title="Sign in" />
             <div className="w-full max-w-sm">
-                <div className="mb-8 flex flex-col items-center gap-3 text-center">
-                    <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-xl font-bold text-white">
-                        P
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-semibold text-white">
-                            Pulsar POS
-                        </h1>
-                        <p className="text-sm text-slate-400">
-                            Sign in to continue
-                        </p>
-                    </div>
-                </div>
                 <form
                     onSubmit={submit}
                     className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-xl"
                 >
+                    <div className="mb-2 flex flex-col items-center gap-1 text-center">
+                        <img
+                            src="/images/pulsar-logo.png"
+                            alt="Pulsar"
+                            className="h-auto w-64"
+                        />
+                        <h1 className="sr-only">Pulsar POS</h1>
+                        <p className="text-sm text-slate-500">
+                            Sign in to continue
+                        </p>
+                    </div>
                     <Field label="Email" htmlFor="email" error={errors.email}>
                         <Input
                             id="email"

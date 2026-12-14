@@ -42,6 +42,7 @@ use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\TaxCertificateController;
 use App\Http\Controllers\TerritoryController;
 use App\Http\Controllers\TimeClockController;
 use App\Http\Controllers\TripController;
@@ -272,6 +273,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:hr.manage')->group(function () {
         Route::resource('employees', EmployeeController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::get('employees/{employee}/certificate', [EmployeeController::class, 'certificate'])->name('employees.certificate');
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
         Route::delete('attendance/{record}', [AttendanceController::class, 'destroy'])->name('attendance.destroy');
@@ -295,6 +297,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('employee-loans/{employeeLoan}/payments/{payment}', [EmployeeLoanController::class, 'destroyPayment'])->name('employee-loans.payments.destroy');
         Route::post('employee-loans/{employeeLoan}/cancel', [EmployeeLoanController::class, 'cancel'])->name('employee-loans.cancel');
         Route::get('government-remittances', [GovernmentRemittanceController::class, 'index'])->name('government-remittances.index');
+        Route::get('tax-certificates', [TaxCertificateController::class, 'index'])->name('tax-certificates.index');
+        Route::get('tax-certificates/print', [TaxCertificateController::class, 'print'])->name('tax-certificates.print');
+        Route::get('tax-certificates/export', [TaxCertificateController::class, 'export'])->name('tax-certificates.export');
         Route::get('government-remittances/export', [GovernmentRemittanceController::class, 'export'])->name('government-remittances.export');
         Route::post('government-remittances', [GovernmentRemittanceController::class, 'store'])->name('government-remittances.store');
         Route::delete('government-remittances/{governmentRemittance}', [GovernmentRemittanceController::class, 'destroy'])->name('government-remittances.destroy');

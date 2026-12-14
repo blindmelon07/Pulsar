@@ -91,6 +91,7 @@ import { index as holidaysIndex } from '@/routes/holidays';
 import { index as leavesIndex } from '@/routes/leaves';
 import { index as payrollIndex } from '@/routes/payroll-runs';
 import { index as employeeLoansIndex } from '@/routes/employee-loans';
+import { index as taxCertificatesIndex } from '@/routes/tax-certificates';
 import { index as governmentRemittancesIndex } from '@/routes/government-remittances';
 import { show as timeClock } from '@/routes/time-clock';
 import { index as auditLogIndex } from '@/routes/audit-log';
@@ -353,6 +354,12 @@ const sections: NavSection[] = [
                 permission: 'payroll.manage',
             },
             {
+                label: 'BIR 2316',
+                href: taxCertificatesIndex.url(),
+                icon: FileText,
+                permission: 'payroll.manage',
+            },
+            {
                 label: 'Gov. remittances',
                 href: governmentRemittancesIndex.url(),
                 icon: Landmark,
@@ -455,8 +462,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const sidebar = (
         <div className="flex h-full flex-col bg-sidebar text-slate-300">
             <div className="flex h-16 items-center gap-2.5 px-5">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary font-bold text-white">
-                    P
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white p-1">
+                    <img
+                        src="/images/pulsar-mark.png"
+                        alt=""
+                        className="size-full object-contain"
+                    />
                 </div>
                 <span className="text-base font-semibold text-white">
                     {name}
@@ -554,7 +565,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     >
                         <Menu className="size-5" />
                     </button>
-                    <span className="font-semibold">Pulsar POS</span>
+                    <img
+                        src="/images/pulsar-mark.png"
+                        alt=""
+                        className="size-7 object-contain"
+                    />
+                    <span className="font-semibold">{name}</span>
                 </header>
                 <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                     {children}

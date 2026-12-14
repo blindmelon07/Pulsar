@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { HandCoins, Pencil, Plus, Search, Users } from 'lucide-react';
+import { FileText, HandCoins, Pencil, Plus, Search, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -9,13 +9,13 @@ import { Button, buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Checkbox, Input, Select } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useCan } from '@/hooks/use-can';
 import { useFilters } from '@/hooks/use-filters';
 import { formatMoney } from '@/lib/format';
-import { create, edit, index } from '@/routes/employees';
+import { certificate, create, edit, index } from '@/routes/employees';
 import {
     show as showPayroll,
     store as storePayroll,
@@ -41,6 +41,70 @@ type EmployeeRow = {
     final_pay: { id: number; number: string; status_label: string } | null;
     leave: { vacation: Balance; sick: Balance };
 };
+
+function CertificateDialog({
+    employee,
+    onClose,
+}: {
+    employee: EmployeeRow;
+    onClose: () => void;
+}) {
+    const [purpose, setPurpose] = useState('');
+    const [compensation, setCompensation] = useState(false);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        window.open(
+            certificate.url(employee.id, {
+                query: {
+                    ...(purpose ? { purpose } : {}),
+                    compensation: compensation ? 1 : 0,
+                },
+            }),
+            '_blank',
+        );
+        onClose();
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={onClose}
+            title={`Certificate of employment · ${employee.name}`}
+            description="Opens a printable certificate on company letterhead. Issuing one is recorded in the audit log."
+        >
+            <form onSubmit={submit} className="grid gap-4">
+                <Field
+                    label="Purpose"
+                    hint="Leave blank for “whatever legal purpose it may serve”"
+                >
+                    <Input
+                        value={purpose}
+                        maxLength={255}
+                        placeholder="e.g. bank loan application"
+                        onChange={(e) => setPurpose(e.target.value)}
+                    />
+                </Field>
+                <Checkbox
+                    id="coe_compensation"
+                    label="Include basic compensation"
+                    description="Usually asked for by banks and embassies."
+                    checked={compensation}
+                    onChange={(e) => setCompensation(e.target.checked)}
+                />
+                <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit">
+                        <FileText />
+                        Open certificate
+                    </Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
 
 function FinalPayDialog({
     employee,
@@ -138,6 +202,9 @@ export default function EmployeesIndex({
     const { filters, update } = useFilters(index.url(), initialFilters);
     const can = useCan();
     const [finalPayFor, setFinalPayFor] = useState<EmployeeRow | null>(null);
+    const [certificateFor, setCertificateFor] = useState<EmployeeRow | null>(
+        null,
+    );
 
     return (
         <>
@@ -186,7 +253,7 @@ export default function EmployeesIndex({
                                 <TH>Leave left</TH>
                                 <TH>Login</TH>
                                 <TH>Status</TH>
-                                <TH className="w-12" />
+                                <TH className="w-24" />
                             </tr>
                         </THead>
                         <TBody>
@@ -285,16 +352,29 @@ export default function EmployeesIndex({
                                         )}
                                     </TD>
                                     <TD>
-                                        <Link
-                                            href={edit.url(employee.id)}
-                                            aria-label="Edit"
-                                            className={buttonClasses(
-                                                'ghost',
-                                                'icon',
-                                            )}
-                                        >
-                                            <Pencil />
-                                        </Link>
+                                        <div className="flex justify-end">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label="Certificate of employment"
+                                                title="Certificate of employment"
+                                                onClick={() =>
+                                                    setCertificateFor(employee)
+                                                }
+                                            >
+                                                <FileText />
+                                            </Button>
+                                            <Link
+                                                href={edit.url(employee.id)}
+                                                aria-label="Edit"
+                                                className={buttonClasses(
+                                                    'ghost',
+                                                    'icon',
+                                                )}
+                                            >
+                                                <Pencil />
+                                            </Link>
+                                        </div>
                                     </TD>
                                 </TR>
                             ))}
@@ -303,6 +383,13 @@ export default function EmployeesIndex({
                 )}
                 <Pagination paginator={employees} />
             </Card>
+            {certificateFor && (
+                <CertificateDialog
+                    key={certificateFor.id}
+                    employee={certificateFor}
+                    onClose={() => setCertificateFor(null)}
+                />
+            )}
             {finalPayFor && (
                 <FinalPayDialog
                     key={finalPayFor.id}
