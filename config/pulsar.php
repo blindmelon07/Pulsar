@@ -169,6 +169,14 @@ return [
 
         // 13th month pay and other benefits are tax-free up to this amount a year (pesos); only the excess is taxed.
         'thirteenth_month_tax_exempt' => 90000,
+
+        // Final pay: which unused leave credits are paid out in cash, whether this year's credits are prorated to
+        // the part of the year worked, and how many converted vacation days are tax-free (de minimis).
+        'final_pay' => [
+            'convert_leave' => ['vacation' => true, 'sick' => false],
+            'prorate_leave_credits' => true,
+            'tax_free_vacation_days' => 10,
+        ],
     ],
 
     /*

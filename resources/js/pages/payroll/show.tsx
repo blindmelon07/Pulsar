@@ -67,6 +67,8 @@ type Totals = Record<
     | 'rest_day_pay'
     | 'commission'
     | 'other_earnings'
+    | 'thirteenth_month_pay'
+    | 'leave_conversion_pay'
     | 'absence_deduction'
     | 'tardiness_deduction'
     | 'gross_pay'
@@ -92,7 +94,9 @@ function otherPay(row: Totals): number {
         Number(row.holiday_pay) +
         Number(row.rest_day_pay) +
         Number(row.commission) +
-        Number(row.other_earnings) -
+        Number(row.other_earnings) +
+        Number(row.thirteenth_month_pay) +
+        Number(row.leave_conversion_pay) -
         Number(row.absence_deduction) -
         Number(row.tardiness_deduction)
     );

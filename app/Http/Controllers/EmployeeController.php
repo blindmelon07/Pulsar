@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\EmploymentType;
 use App\Enums\PayBasis;
+use App\Enums\PayrollFrequency;
+use App\Enums\PayrollKind;
 use App\Http\Requests\EmployeeRequest;
 use App\Models\Employee;
+use App\Models\PayrollRun;
 use App\Models\User;
 use App\Services\CodeGenerator;
 use App\Services\LeaveService;
@@ -39,6 +42,7 @@ class EmployeeController extends Controller
             ->withQueryString();
 
         $balances = $leaves->balancesFor(collect($employees->items()), now()->year);
+        $finalPays = PayrollRun::query()->where('kind', PayrollKind::FinalPay)->whereIn('employee_id', $employees->pluck('id'))->get(['id', 'number', 'employee_id', 'status'])->keyBy('employee_id');
 
         return Inertia::render('employees/index', [
             'employees' => $employees->through(fn (Employee $employee): array => [
@@ -54,9 +58,16 @@ class EmployeeController extends Controller
                 'user' => $employee->user?->name,
                 'agent_code' => $employee->agent?->code,
                 'is_active' => $employee->is_active,
+                'separated_on' => $employee->separated_on?->toDateString(),
+                'final_pay' => $finalPays->has($employee->id) ? [
+                    'id' => $finalPays[$employee->id]->id,
+                    'number' => $finalPays[$employee->id]->number,
+                    'status_label' => $finalPays[$employee->id]->status->label(),
+                ] : null,
                 'leave' => $balances[$employee->id],
             ]),
             'filters' => $filters,
+            'frequencies' => PayrollFrequency::options(),
         ]);
     }
 

@@ -1,17 +1,26 @@
-import { Link } from '@inertiajs/react';
-import { Pencil, Plus, Search, Users } from 'lucide-react';
+import { Link, useForm } from '@inertiajs/react';
+import { HandCoins, Pencil, Plus, Search, Users } from 'lucide-react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { buttonClasses } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { useCan } from '@/hooks/use-can';
 import { useFilters } from '@/hooks/use-filters';
 import { formatMoney } from '@/lib/format';
 import { create, edit, index } from '@/routes/employees';
-import type { Paginated } from '@/types';
+import {
+    show as showPayroll,
+    store as storePayroll,
+} from '@/routes/payroll-runs';
+import type { Option, Paginated } from '@/types';
 
 type Balance = { credits: string; used: string; remaining: string };
 
@@ -28,17 +37,107 @@ type EmployeeRow = {
     user: string | null;
     agent_code: string | null;
     is_active: boolean;
+    separated_on: string | null;
+    final_pay: { id: number; number: string; status_label: string } | null;
     leave: { vacation: Balance; sick: Balance };
 };
+
+function FinalPayDialog({
+    employee,
+    frequencies,
+    onClose,
+}: {
+    employee: EmployeeRow;
+    frequencies: Option[];
+    onClose: () => void;
+}) {
+    const { data, setData, post, processing, errors } = useForm({
+        kind: 'final_pay',
+        employee_id: employee.id,
+        frequency: 'semi_monthly',
+        pay_date: new Date().toISOString().slice(0, 10),
+        notes: '',
+    });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        post(storePayroll.url());
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={onClose}
+            title={`Final pay · ${employee.name}`}
+            description={`Separated ${employee.separated_on}. Pays the salary for the pay period the separation falls in (unless a payroll already did), prorated 13th month and unused leave, deducts remaining loan balances and settles the year's tax.`}
+        >
+            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+                {errors.employee_id && (
+                    <p className="text-sm text-red-600 sm:col-span-2">
+                        {errors.employee_id}
+                    </p>
+                )}
+                <Field
+                    label="Last pay period"
+                    error={errors.frequency}
+                    hint="Matches how the employee was paid"
+                >
+                    <Select
+                        value={data.frequency}
+                        onChange={(e) => setData('frequency', e.target.value)}
+                    >
+                        {frequencies.map((frequency) => (
+                            <option
+                                key={frequency.value}
+                                value={frequency.value}
+                            >
+                                {frequency.label}
+                            </option>
+                        ))}
+                    </Select>
+                </Field>
+                <Field label="Pay date" error={errors.pay_date} required>
+                    <Input
+                        type="date"
+                        value={data.pay_date}
+                        onChange={(e) => setData('pay_date', e.target.value)}
+                    />
+                </Field>
+                <Field
+                    label="Notes"
+                    error={errors.notes}
+                    className="sm:col-span-2"
+                >
+                    <Input
+                        value={data.notes}
+                        onChange={(e) => setData('notes', e.target.value)}
+                    />
+                </Field>
+                <div className="flex justify-end gap-2 sm:col-span-2">
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={processing}>
+                        Compute final pay
+                    </Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
 
 export default function EmployeesIndex({
     employees,
     filters: initialFilters,
+    frequencies,
 }: {
     employees: Paginated<EmployeeRow>;
     filters: { search: string; status: string };
+    frequencies: Option[];
 }) {
     const { filters, update } = useFilters(index.url(), initialFilters);
+    const can = useCan();
+    const [finalPayFor, setFinalPayFor] = useState<EmployeeRow | null>(null);
 
     return (
         <>
@@ -148,6 +247,42 @@ export default function EmployeesIndex({
                                         <StatusBadge
                                             active={employee.is_active}
                                         />
+                                        {employee.separated_on && (
+                                            <p className="mt-0.5 text-xs text-slate-500">
+                                                Left {employee.separated_on}
+                                            </p>
+                                        )}
+                                        {employee.final_pay ? (
+                                            <Link
+                                                href={showPayroll.url(
+                                                    employee.final_pay.id,
+                                                )}
+                                                className="text-xs font-medium text-primary hover:underline"
+                                            >
+                                                Final pay{' '}
+                                                {employee.final_pay.number} (
+                                                {
+                                                    employee.final_pay
+                                                        .status_label
+                                                }
+                                                )
+                                            </Link>
+                                        ) : (
+                                            employee.separated_on &&
+                                            can('payroll.manage') && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="mt-1"
+                                                    onClick={() =>
+                                                        setFinalPayFor(employee)
+                                                    }
+                                                >
+                                                    <HandCoins />
+                                                    Final pay
+                                                </Button>
+                                            )
+                                        )}
                                     </TD>
                                     <TD>
                                         <Link
@@ -168,6 +303,14 @@ export default function EmployeesIndex({
                 )}
                 <Pagination paginator={employees} />
             </Card>
+            {finalPayFor && (
+                <FinalPayDialog
+                    key={finalPayFor.id}
+                    employee={finalPayFor}
+                    frequencies={frequencies}
+                    onClose={() => setFinalPayFor(null)}
+                />
+            )}
         </>
     );
 }

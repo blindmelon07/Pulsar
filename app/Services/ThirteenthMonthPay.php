@@ -22,13 +22,16 @@ use Illuminate\Support\Collection;
  * It carries no SSS, PhilHealth or Pag-IBIG. 13th month pay up to the yearly exemption is tax-free; tax on the
  * excess is the extra annual tax it adds on top of the year's taxable regular pay.
  *
- * @phpstan-type Basis array{basic: int, taxable: int, paid_before: int}
+ * @phpstan-type Basis array{basic: int, taxable: int, paid_before: int, withheld: int}
  */
 class ThirteenthMonthPay
 {
     public function __construct(private PayrollContributions $contributions) {}
 
     /**
+     * What each employee earned, was taxed on and was withheld in the run's year, and the 13th month pay already
+     * given (by 13th month runs or a final pay), from finalized and paid payrolls other than this run.
+     *
      * @return Collection<int, Basis> keyed by employee id
      */
     public function basis(PayrollRun $run): Collection
@@ -45,9 +48,12 @@ class ThirteenthMonthPay
             ->get();
 
         return $payslips->groupBy('employee_id')->map(function (Collection $payslips): array {
-            $basis = ['basic' => 0, 'taxable' => 0, 'paid_before' => 0];
+            $basis = ['basic' => 0, 'taxable' => 0, 'paid_before' => 0, 'withheld' => 0];
 
             foreach ($payslips as $payslip) {
+                $basis['withheld'] += Money::toCents($payslip->withholding_tax);
+                $basis['paid_before'] += Money::toCents($payslip->thirteenth_month_pay);
+
                 if ($payslip->payrollRun->kind === PayrollKind::ThirteenthMonth) {
                     $basis['paid_before'] += Money::toCents($payslip->basic_pay);
 
@@ -120,6 +126,9 @@ class ThirteenthMonthPay
             'rest_day_pay' => $zero,
             'commission' => $zero,
             'other_earnings' => Money::fromCents($otherEarnings),
+            'thirteenth_month_pay' => $zero,
+            'leave_conversion_days' => 0,
+            'leave_conversion_pay' => $zero,
             'absence_deduction' => $zero,
             'tardiness_deduction' => $zero,
             'gross_pay' => Money::fromCents($gross),

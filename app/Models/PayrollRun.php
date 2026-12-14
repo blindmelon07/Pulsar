@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $number
  * @property PayrollKind $kind
+ * @property int|null $employee_id final pay runs: the separated employee
  * @property PayrollFrequency $frequency
  * @property Carbon $period_start
  * @property Carbon $period_end
@@ -35,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['number', 'kind', 'frequency', 'period_start', 'period_end', 'pay_date', 'status', 'gross_total', 'deductions_total', 'net_total', 'notes', 'expense_id', 'user_id', 'finalized_at', 'paid_at'])]
+#[Fillable(['number', 'kind', 'employee_id', 'frequency', 'period_start', 'period_end', 'pay_date', 'status', 'gross_total', 'deductions_total', 'net_total', 'notes', 'expense_id', 'user_id', 'finalized_at', 'paid_at'])]
 class PayrollRun extends Model
 {
     use Auditable;
@@ -72,6 +73,11 @@ class PayrollRun extends Model
         return $this->kind === PayrollKind::ThirteenthMonth;
     }
 
+    public function isFinalPay(): bool
+    {
+        return $this->kind === PayrollKind::FinalPay;
+    }
+
     public function periodLabel(): string
     {
         if ($this->isThirteenthMonth()) {
@@ -79,6 +85,14 @@ class PayrollRun extends Model
         }
 
         return $this->period_start->format('M j').' – '.$this->period_end->format('M j, Y');
+    }
+
+    /**
+     * @return BelongsTo<Employee, $this>
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
     }
 
     /**

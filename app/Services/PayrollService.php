@@ -53,6 +53,7 @@ class PayrollService
         private AgentPerformance $agents,
         private ExpenseService $expenses,
         private ThirteenthMonthPay $thirteenthMonth,
+        private FinalPay $finalPay,
     ) {}
 
     /**
@@ -127,6 +128,57 @@ class PayrollService
     }
 
     /**
+     * Start the final pay of a separated employee. Draft regular payrolls that already include the employee's last
+     * period are regenerated without them, since the final pay now pays that salary.
+     *
+     * @param  array{employee_id: int, frequency: string, pay_date: string, notes: string|null}  $data
+     */
+    public function createFinalPay(array $data, User $user): PayrollRun
+    {
+        $employee = Employee::query()->findOrFail($data['employee_id']);
+
+        if ($employee->separated_on === null) {
+            throw ValidationException::withMessages(['employee_id' => "Set {$employee->fullName()}'s separation date on the employee record first."]);
+        }
+
+        $existing = PayrollRun::query()->where('kind', PayrollKind::FinalPay)->where('employee_id', $employee->id)->first();
+
+        if ($existing !== null) {
+            throw ValidationException::withMessages(['employee_id' => "{$employee->fullName()} already has final pay {$existing->number}."]);
+        }
+
+        $period = FinalPay::periodFor(CarbonImmutable::parse($employee->separated_on), PayrollFrequency::from($data['frequency']));
+
+        return DB::transaction(function () use ($data, $user, $employee, $period): PayrollRun {
+            $run = PayrollRun::query()->create([
+                'number' => $this->numbers->next('payroll_run'),
+                'kind' => PayrollKind::FinalPay,
+                'employee_id' => $employee->id,
+                'frequency' => $data['frequency'],
+                'period_start' => $period['start'],
+                'period_end' => $period['end'],
+                'pay_date' => $data['pay_date'],
+                'notes' => $data['notes'],
+                'status' => PayrollStatus::Draft,
+                'user_id' => $user->id,
+            ]);
+
+            $this->generate($run);
+
+            PayrollRun::query()
+                ->where('kind', PayrollKind::Regular)
+                ->where('status', PayrollStatus::Draft)
+                ->whereHas('payslips', fn ($query) => $query->where('employee_id', $employee->id))
+                ->whereDate('period_start', '<=', $period['end'])
+                ->whereDate('period_end', '>=', $period['start'])
+                ->get()
+                ->each(fn (PayrollRun $regular) => $this->generate($regular));
+
+            return $run;
+        });
+    }
+
+    /**
      * (Re)compute every payslip of a draft run from current attendance, leaves and rates. Manual adjustments are kept.
      */
     public function generate(PayrollRun $run): void
@@ -139,10 +191,22 @@ class PayrollService
             return;
         }
 
+        if ($run->isFinalPay()) {
+            DB::transaction(function () use ($run): void {
+                $payslip = $run->payslips()->with('adjustments')->first();
+                $employee = Employee::query()->with('agent')->findOrFail($run->employee_id);
+                $this->savePayslip($run, $employee, $this->finalPayAttributes($run, $employee, $payslip !== null ? $payslip->adjustments : collect()), $payslip);
+                $this->updateTotals($run);
+            });
+
+            return;
+        }
+
         DB::transaction(function () use ($run): void {
             $employees = Employee::query()
                 ->employedBetween($run->period_start->toDateString(), $run->period_end->toDateString())
                 ->where(fn ($query) => $query->where('is_active', true)->orWhereNotNull('separated_on'))
+                ->whereNotIn('id', $this->paidByFinalPay($run))
                 ->with('agent')
                 ->get();
 
@@ -252,7 +316,7 @@ class PayrollService
     private function generateThirteenthMonth(PayrollRun $run): void
     {
         DB::transaction(function () use ($run): void {
-            $basis = $this->thirteenthMonth->basis($run)->filter(fn (array $basis): bool => $basis['basic'] > 0);
+            $basis = $this->thirteenthMonth->basis($run)->filter(fn (array $basis): bool => (int) round($basis['basic'] / 12) > $basis['paid_before']);
             $employees = Employee::query()->whereKey($basis->keys())->get();
 
             $run->payslips()->whereNotIn('employee_id', $employees->pluck('id'))->delete();
@@ -274,9 +338,11 @@ class PayrollService
         $employee = $payslip->employee()->with('agent')->firstOrFail();
         $adjustments = $payslip->adjustments()->get();
 
-        $attributes = $run->isThirteenthMonth()
-            ? $this->thirteenthMonth->compute($employee, $this->thirteenthMonth->basis($run)->get($employee->id, ['basic' => 0, 'taxable' => 0, 'paid_before' => 0]), $adjustments)
-            : $this->compute($run, $employee, $this->context($run, [$employee->id]), $adjustments);
+        $attributes = match (true) {
+            $run->isThirteenthMonth() => $this->thirteenthMonth->compute($employee, $this->thirteenthMonth->basis($run)->get($employee->id, ['basic' => 0, 'taxable' => 0, 'paid_before' => 0, 'withheld' => 0]), $adjustments),
+            $run->isFinalPay() => $this->finalPayAttributes($run, $employee, $adjustments),
+            default => $this->compute($run, $employee, $this->context($run, [$employee->id]), $adjustments),
+        };
 
         $this->savePayslip($run, $employee, $attributes, $payslip);
         $payslip->refresh();
@@ -284,9 +350,50 @@ class PayrollService
     }
 
     /**
+     * Final pay payslip attributes. The last period's salary is left out when a finalized or paid regular payroll
+     * already paid the employee for the separation date.
+     *
+     * @param  Collection<int, PayslipAdjustment>  $adjustments
+     * @return array<string, mixed>
+     */
+    private function finalPayAttributes(PayrollRun $run, Employee $employee, Collection $adjustments): array
+    {
+        $separatedOn = CarbonImmutable::parse($employee->separated_on ?? $run->period_end)->toDateString();
+
+        $alreadyPaid = Payslip::query()
+            ->where('employee_id', $employee->id)
+            ->whereHas('payrollRun', fn ($query) => $query
+                ->where('kind', PayrollKind::Regular)
+                ->whereIn('status', [PayrollStatus::Finalized, PayrollStatus::Paid])
+                ->whereDate('period_start', '<=', $separatedOn)
+                ->whereDate('period_end', '>=', $separatedOn))
+            ->exists();
+
+        $salary = $alreadyPaid ? null : $this->compute($run, $employee, $this->context($run, [$employee->id]), $adjustments);
+
+        return $this->finalPay->compute($run, $employee, $salary, $adjustments);
+    }
+
+    /**
+     * Employees whose salary for part of this regular run's period is paid by their final pay instead.
+     *
+     * @return list<int>
+     */
+    private function paidByFinalPay(PayrollRun $run): array
+    {
+        return PayrollRun::query()
+            ->where('kind', PayrollKind::FinalPay)
+            ->whereDate('period_start', '<=', $run->period_end->toDateString())
+            ->whereDate('period_end', '>=', $run->period_start->toDateString())
+            ->whereHas('payslips', fn ($query) => $query->where('basic_pay', '>', 0))
+            ->pluck('employee_id')
+            ->all();
+    }
+
+    /**
      * Save a computed payslip and plan its loan deductions: each active loan that has started by the end of the
      * period takes its per-period deduction, capped at its balance and at what is left of the net pay.
-     * 13th month runs deduct no loans.
+     * 13th month runs deduct no loans; a final pay deducts every remaining balance.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -300,13 +407,14 @@ class PayrollService
         $loans = $run->isThirteenthMonth() ? collect() : EmployeeLoan::query()
             ->where('employee_id', $employee->id)
             ->where('status', LoanStatus::Active)
-            ->whereDate('starts_on', '<=', $run->period_end->toDateString())
+            ->when(! $run->isFinalPay(), fn ($query) => $query->whereDate('starts_on', '<=', $run->period_end->toDateString()))
             ->orderBy('starts_on')
             ->orderBy('id')
             ->get();
 
         foreach ($loans as $loan) {
-            $amount = min(Money::toCents($loan->deduction_per_period), $loan->balanceCents($payslip->id), max(0, $remaining));
+            $perPeriod = $run->isFinalPay() ? PHP_INT_MAX : Money::toCents($loan->deduction_per_period);
+            $amount = min($perPeriod, $loan->balanceCents($payslip->id), max(0, $remaining));
 
             if ($amount > 0) {
                 $planned[$loan->id] = $amount;
@@ -498,6 +606,9 @@ class PayrollService
             'rest_day_pay' => Money::fromCents($restDayPay),
             'commission' => Money::fromCents($commission),
             'other_earnings' => Money::fromCents($otherEarnings),
+            'thirteenth_month_pay' => Money::fromCents(0),
+            'leave_conversion_days' => 0,
+            'leave_conversion_pay' => Money::fromCents(0),
             'absence_deduction' => Money::fromCents($absence),
             'tardiness_deduction' => Money::fromCents($tardiness),
             'gross_pay' => Money::fromCents($gross),

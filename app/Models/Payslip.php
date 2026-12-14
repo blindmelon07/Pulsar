@@ -36,6 +36,9 @@ use Illuminate\Support\Carbon;
  * @property string $rest_day_pay
  * @property string $commission
  * @property string $other_earnings
+ * @property string $thirteenth_month_pay final pay: prorated 13th month
+ * @property string $leave_conversion_days final pay: unused leave days converted to cash
+ * @property string $leave_conversion_pay
  * @property string $absence_deduction
  * @property string $tardiness_deduction
  * @property string $gross_pay
@@ -58,8 +61,8 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'payroll_run_id', 'employee_id', 'pay_basis', 'rate', 'daily_rate', 'days_worked', 'paid_leave_days', 'absent_days', 'holiday_days',
     'rest_days_worked', 'late_minutes', 'undertime_minutes', 'overtime_minutes', 'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay',
-    'commission', 'other_earnings', 'absence_deduction', 'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig',
-    'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay', 'sss_employer', 'sss_ec', 'philhealth_employer', 'pagibig_employer',
+    'commission', 'other_earnings', 'thirteenth_month_pay', 'leave_conversion_days', 'leave_conversion_pay', 'absence_deduction',
+    'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig', 'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay', 'sss_employer', 'sss_ec', 'philhealth_employer', 'pagibig_employer',
     'year_basic_pay', 'thirteenth_month_paid_before',
 ])]
 class Payslip extends Model
@@ -68,7 +71,7 @@ class Payslip extends Model
      * Money columns, in payslip order.
      */
     public const MONEY = [
-        'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay', 'commission', 'other_earnings', 'absence_deduction',
+        'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay', 'commission', 'other_earnings', 'thirteenth_month_pay', 'leave_conversion_pay', 'absence_deduction',
         'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig', 'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay',
     ];
 
@@ -96,7 +99,7 @@ class Payslip extends Model
             'late_minutes' => 'integer',
             'undertime_minutes' => 'integer',
             'overtime_minutes' => 'integer',
-            ...array_fill_keys([...self::MONEY, ...self::EMPLOYER, 'year_basic_pay', 'thirteenth_month_paid_before'], 'decimal:2'),
+            ...array_fill_keys([...self::MONEY, ...self::EMPLOYER, 'year_basic_pay', 'thirteenth_month_paid_before', 'leave_conversion_days'], 'decimal:2'),
         ];
     }
 

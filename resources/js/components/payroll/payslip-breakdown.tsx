@@ -19,6 +19,10 @@ export type PayslipAdjustment = {
 export type PayslipData = {
     id: number;
     is_thirteenth_month: boolean;
+    is_final_pay: boolean;
+    leave_conversion_days: string;
+    thirteenth_month_pay: string;
+    leave_conversion_pay: string;
     year: number;
     year_basic_pay: string | null;
     thirteenth_month_paid_before: string | null;
@@ -106,6 +110,15 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
 
     return (
         <div className="grid gap-4 text-sm">
+            {payslip.is_final_pay && (
+                <p className="text-xs opacity-70">
+                    Final pay · basic pay earned in {payslip.year}:{' '}
+                    {formatMoney(payslip.year_basic_pay)}
+                    {Number(payslip.thirteenth_month_paid_before) > 0 &&
+                        ` · 13th month already given ${formatMoney(payslip.thirteenth_month_paid_before)}`}
+                    {' · '}withholding tax settles the whole year
+                </p>
+            )}
             {payslip.is_thirteenth_month ? (
                 <p className="text-xs opacity-70">
                     Basic pay earned in {payslip.year}:{' '}
@@ -150,6 +163,14 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
                     <Line label="Holiday pay" value={payslip.holiday_pay} />
                     <Line label="Rest day pay" value={payslip.rest_day_pay} />
                     <Line label="Commission" value={payslip.commission} />
+                    <Line
+                        label="13th month pay (prorated)"
+                        value={payslip.thirteenth_month_pay}
+                    />
+                    <Line
+                        label={`Unused leave (${Number(payslip.leave_conversion_days)} days)`}
+                        value={payslip.leave_conversion_pay}
+                    />
                     {earnings.map((adjustment) => (
                         <Line
                             key={adjustment.id}
@@ -193,11 +214,18 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
                         value={payslip.pagibig}
                         always={!payslip.is_thirteenth_month}
                     />
-                    <Line
-                        label="Withholding tax"
-                        value={payslip.withholding_tax}
-                        always
-                    />
+                    {Number(payslip.withholding_tax) < 0 ? (
+                        <Line
+                            label="Tax refund (added)"
+                            value={String(-Number(payslip.withholding_tax))}
+                        />
+                    ) : (
+                        <Line
+                            label="Withholding tax"
+                            value={payslip.withholding_tax}
+                            always
+                        />
+                    )}
                     {deductions.map((adjustment) => (
                         <Line
                             key={adjustment.id}

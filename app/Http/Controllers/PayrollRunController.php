@@ -29,11 +29,11 @@ class PayrollRunController extends Controller
         $firstHalf = $today->day <= 15;
 
         return Inertia::render('payroll/index', [
-            'runs' => PayrollRun::query()->withCount('payslips')->latest('pay_date')->latest('id')->paginate(25)->through(fn (PayrollRun $run): array => [
+            'runs' => PayrollRun::query()->with('employee:id,first_name,last_name')->withCount('payslips')->latest('pay_date')->latest('id')->paginate(25)->through(fn (PayrollRun $run): array => [
                 'id' => $run->id,
                 'number' => $run->number,
                 'kind' => $run->kind->value,
-                'frequency' => $run->isThirteenthMonth() ? '13th month pay' : $run->frequency->label(),
+                'frequency' => $this->kindLabel($run),
                 'period' => $run->periodLabel(),
                 'pay_date' => $run->pay_date->toDateString(),
                 'status' => $run->status->value,
@@ -58,6 +58,10 @@ class PayrollRunController extends Controller
     {
         if ($request->input('kind') === PayrollKind::ThirteenthMonth->value) {
             return $this->storeThirteenthMonth($request);
+        }
+
+        if ($request->input('kind') === PayrollKind::FinalPay->value) {
+            return $this->storeFinalPay($request);
         }
 
         $validated = $request->validate([
@@ -98,16 +102,48 @@ class PayrollRunController extends Controller
         return to_route('payroll-runs.show', $run);
     }
 
+    private function storeFinalPay(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'employee_id' => ['required', 'integer', Rule::exists('employees', 'id')],
+            'frequency' => ['required', Rule::enum(PayrollFrequency::class)],
+            'pay_date' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $run = $this->payroll->createFinalPay([
+            'employee_id' => (int) $validated['employee_id'],
+            'frequency' => $validated['frequency'],
+            'pay_date' => $validated['pay_date'],
+            'notes' => $validated['notes'] ?? null,
+        ], $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Final pay {$run->number} computed."]);
+
+        return to_route('payroll-runs.show', $run);
+    }
+
+    private function kindLabel(PayrollRun $run): string
+    {
+        return match ($run->kind) {
+            PayrollKind::ThirteenthMonth => '13th month pay',
+            PayrollKind::FinalPay => 'Final pay · '.$run->employee?->fullName(),
+            PayrollKind::Regular => $run->frequency->label(),
+        };
+    }
+
     public function show(PayrollRun $payrollRun): Response
     {
-        $payrollRun->load(['payslips' => fn ($query) => $query->with(['employee:id,code,first_name,last_name,position', 'adjustments', 'loanPayments.loan:id,number,type']), 'expense:id,number', 'user:id,name']);
+        $payrollRun->load(['payslips' => fn ($query) => $query->with(['employee:id,code,first_name,last_name,position', 'adjustments', 'loanPayments.loan:id,number,type']), 'expense:id,number', 'user:id,name', 'employee:id,first_name,last_name']);
 
         return Inertia::render('payroll/show', [
             'run' => [
                 'id' => $payrollRun->id,
                 'number' => $payrollRun->number,
                 'kind' => $payrollRun->kind->value,
-                'frequency' => $payrollRun->isThirteenthMonth() ? '13th month pay' : $payrollRun->frequency->label(),
+                'frequency' => $this->kindLabel($payrollRun),
                 'period' => $payrollRun->periodLabel(),
                 'period_start' => $payrollRun->period_start->toDateString(),
                 'period_end' => $payrollRun->period_end->toDateString(),
@@ -232,6 +268,8 @@ class PayrollRunController extends Controller
                 'position' => $payslip->employee->position,
             ],
             'is_thirteenth_month' => $run->isThirteenthMonth(),
+            'is_final_pay' => $run->isFinalPay(),
+            'leave_conversion_days' => $payslip->leave_conversion_days,
             'year' => $run->period_start->year,
             'year_basic_pay' => $payslip->year_basic_pay,
             'thirteenth_month_paid_before' => $payslip->thirteenth_month_paid_before,
