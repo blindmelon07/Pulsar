@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\ExpenseCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'report_group', 'is_active'])]
 class ExpenseCategory extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<ExpenseCategoryFactory> */
     use HasFactory;
 

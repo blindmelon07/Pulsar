@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VoidRequestStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['sale_id', 'requested_by', 'reason', 'status', 'reviewed_by', 'reviewed_at', 'review_notes'])]
 class VoidRequest extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

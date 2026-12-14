@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -36,6 +37,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'name', 'contact_person', 'phone', 'email', 'address', 'area_id', 'tin', 'payment_terms_days', 'credit_limit', 'latitude', 'longitude', 'notes', 'is_active'])]
 class Customer extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<CustomerFactory> */
     use HasFactory, SoftDeletes;
 

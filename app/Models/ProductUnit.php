@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\ProductUnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['product_id', 'unit_id', 'conversion_factor', 'price', 'barcode'])]
 class ProductUnit extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<ProductUnitFactory> */
     use HasFactory;
 

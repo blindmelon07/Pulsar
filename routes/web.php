@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AgentController;
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
@@ -9,11 +11,16 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryRouteController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LookupController;
+use App\Http\Controllers\PayrollRunController;
+use App\Http\Controllers\PayslipAdjustmentController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseOrderController;
@@ -34,10 +41,12 @@ use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\TerritoryController;
+use App\Http\Controllers\TimeClockController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VehicleMaintenanceController;
 use App\Http\Controllers\VoidRequestController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
@@ -161,7 +170,16 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('can:fleet.manage')->group(function () {
-        Route::resource('vehicles', VehicleController::class)->only(['index', 'store', 'update']);
+        Route::resource('vehicles', VehicleController::class)->only(['index', 'store', 'show', 'update']);
+        Route::controller(VehicleMaintenanceController::class)->group(function () {
+            Route::post('vehicles/{vehicle}/schedules', 'storeSchedule')->name('vehicles.schedules.store');
+            Route::put('maintenance-schedules/{schedule}', 'updateSchedule')->name('maintenance-schedules.update');
+            Route::delete('maintenance-schedules/{schedule}', 'destroySchedule')->name('maintenance-schedules.destroy');
+            Route::post('vehicles/{vehicle}/services', 'storeService')->name('vehicles.services.store');
+            Route::delete('vehicle-services/{log}', 'destroyService')->name('vehicle-services.destroy');
+            Route::post('vehicles/{vehicle}/fuel', 'storeFuel')->name('vehicles.fuel.store');
+            Route::delete('fuel-logs/{log}', 'destroyFuel')->name('fuel-logs.destroy');
+        });
         Route::resource('territories', TerritoryController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('territories/{territory}/areas', [TerritoryController::class, 'storeArea'])->name('territories.areas.store');
         Route::delete('areas/{area}', [TerritoryController::class, 'destroyArea'])->name('areas.destroy');
@@ -243,6 +261,38 @@ Route::middleware('auth')->group(function () {
         Route::get('van-stock', 'vanStock')->name('van-stock');
         Route::get('builder', 'builder')->name('builder');
     });
+
+    Route::middleware('can:attendance.clock')->group(function () {
+        Route::get('time-clock', [TimeClockController::class, 'show'])->name('time-clock.show');
+        Route::post('time-clock/in', [TimeClockController::class, 'clockIn'])->name('time-clock.in');
+        Route::post('time-clock/out', [TimeClockController::class, 'clockOut'])->name('time-clock.out');
+    });
+
+    Route::middleware('can:hr.manage')->group(function () {
+        Route::resource('employees', EmployeeController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
+        Route::delete('attendance/{record}', [AttendanceController::class, 'destroy'])->name('attendance.destroy');
+        Route::get('leaves', [LeaveRequestController::class, 'index'])->name('leaves.index');
+        Route::post('leaves', [LeaveRequestController::class, 'store'])->name('leaves.store');
+        Route::post('leaves/{leave}/approve', [LeaveRequestController::class, 'approve'])->name('leaves.approve');
+        Route::post('leaves/{leave}/reject', [LeaveRequestController::class, 'reject'])->name('leaves.reject');
+        Route::post('leaves/{leave}/cancel', [LeaveRequestController::class, 'cancel'])->name('leaves.cancel');
+        Route::resource('holidays', HolidayController::class)->only(['index', 'store', 'update', 'destroy']);
+    });
+
+    Route::middleware('can:payroll.manage')->group(function () {
+        Route::resource('payroll-runs', PayrollRunController::class)->only(['index', 'store', 'show', 'destroy']);
+        Route::post('payroll-runs/{payrollRun}/regenerate', [PayrollRunController::class, 'regenerate'])->name('payroll-runs.regenerate');
+        Route::post('payroll-runs/{payrollRun}/finalize', [PayrollRunController::class, 'finalize'])->name('payroll-runs.finalize');
+        Route::post('payroll-runs/{payrollRun}/reopen', [PayrollRunController::class, 'reopen'])->name('payroll-runs.reopen');
+        Route::post('payroll-runs/{payrollRun}/pay', [PayrollRunController::class, 'pay'])->name('payroll-runs.pay');
+        Route::get('payroll-runs/{payrollRun}/print', [PayrollRunController::class, 'print'])->name('payroll-runs.print');
+        Route::post('payslips/{payslip}/adjustments', [PayslipAdjustmentController::class, 'store'])->name('payslips.adjustments.store');
+        Route::delete('payslip-adjustments/{adjustment}', [PayslipAdjustmentController::class, 'destroy'])->name('payslip-adjustments.destroy');
+    });
+
+    Route::get('audit-log', [AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit-log.index');
 
     Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');
     Route::resource('roles', RoleController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('can:roles.manage');

@@ -6,16 +6,22 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
+use App\Services\DashboardAlerts;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): Response
+    public function __invoke(Request $request, DashboardAlerts $alerts): Response
     {
+        /** @var User $user */
+        $user = $request->user();
+
         return Inertia::render('dashboard', [
             'stats' => [
                 'products' => Product::query()->where('is_active', true)->count(),
@@ -26,6 +32,7 @@ class DashboardController extends Controller
                     ->join('products', 'products.id', '=', 'warehouse_stocks.product_id')
                     ->sum(DB::raw('warehouse_stocks.quantity * products.cost')),
             ],
+            'alerts' => Inertia::defer(fn () => $alerts->for($user)),
             'lowStock' => Inertia::defer(fn () => $this->lowStockProducts()),
             'recentMovements' => Inertia::defer(fn () => StockMovement::query()
                 ->with(['product:id,name,sku', 'warehouse:id,name', 'user:id,name'])

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ChequeStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['customer_id', 'received_by', 'bank', 'cheque_number', 'cheque_date', 'amount', 'status', 'deposited_at', 'cleared_at', 'bounced_at', 'notes'])]
 class Cheque extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

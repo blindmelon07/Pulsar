@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'description'])]
 class Territory extends Model
 {
+    use Auditable;
+
     /**
      * @return HasMany<Area, $this>
      */

@@ -17,6 +17,7 @@ Pulsar POS is the next version of **Triple-E Operation System** (Laravel 12 + Fi
 ## 3. Modules carried over
 
 ### From Triple-E (only source)
+
 - POS with cash register sessions, cash breakdown, register adjustments, closing corrections, override approval
 - Sales: multiple payments, withholding, surcharge, delivery fee, flat/percent item discounts, per-unit prices, reference numbers
 - Void requests, exchanges, refund modes; date change requests with approval
@@ -28,6 +29,7 @@ Pulsar POS is the next version of **Triple-E Operation System** (Laravel 12 + Fi
 - Audit log, roles and permissions
 
 ### Optional later phase
+
 - HR: employees, attendance (ZKTeco devices), leave, payroll, cash advances, incentives
 - Fleet: vehicles, maintenance, fuel logs (vehicles and drivers come early because distribution needs them)
 
@@ -36,18 +38,21 @@ Pulsar POS is the next version of **Triple-E Operation System** (Laravel 12 + Fi
 New Pulsar features, built on top of Triple-E's existing deliveries, drivers and vehicles.
 
 ### 4.1 Warehouse
+
 - Multiple warehouses (new; Triple-E has a single stock pool). Types: main, branch, van. A delivery van/truck is a mobile warehouse, so van stock is always known.
 - Stock per warehouse, optional bin locations, stock movement ledger for every in/out
 - Stock transfers between warehouses with an in-transit state; stock adjustments; receiving against purchase orders; cycle counts with variance approval
 - Pick lists and loading sheets generated from a trip
 
 ### 4.2 Routing
+
 - Territories and areas; customers pinned on a map (latitude/longitude)
 - Routes: ordered customer stops with visit days (e.g. every Mon and Thu)
 - Trips: a route run on a date with vehicle, driver, helper and agent assigned
 - Stop order auto-suggested by distance, adjustable by drag and drop
 
 ### 4.3 Deliveries
+
 - Built from sales orders and attached to a trip; keeps Triple-E DR numbering
 - Status: pending → picked → loaded → in transit → delivered / partially delivered / failed / returned
 - Proof of delivery: photo, signature, GPS point, timestamp
@@ -55,26 +60,28 @@ New Pulsar features, built on top of Triple-E's existing deliveries, drivers and
 - Driver KPI dashboard carried over from Triple-E
 
 ### 4.4 Collections
+
 - Collection lists per trip or agent, built from due open invoices
 - Payment types: cash, cheque (with post-dated cheque tracking), GCash, bank transfer; official receipt number
 - Remittance: agent turns over collections to cashier; expected vs actual with variance flags
 - Each collection posts as a sale payment so AR aging and SOA stay correct
 
 ### 4.5 Field agents
+
 - Agent types: sales agent (books orders), driver, collector; one person can have several
 - Agent screens: today's stops, GPS check-in, take orders, van sales from van stock, deliver, collect
 - Targets and commissions per agent, linked to KPI targets and incentives
 
 ## 5. Core data model additions
 
-| Area | Tables |
-|---|---|
-| Warehouse | warehouses (type, vehicle_id), warehouse_stocks, bins, stock_movements, stock_transfers, stock_transfer_items, stock_counts, stock_count_items |
-| Routing | territories, areas, routes, route_stops, trips, trip_stops |
-| Deliveries | deliveries (+ trip_id, proof fields), delivery_items |
-| Collections | collection_assignments, collections, remittances, remittance_items, cheques |
-| Agents | agents (user_id, types, territory_id), agent_visits (check-in, GPS), agent_targets, agent_commissions |
-| Fleet | vehicles, drivers |
+| Area        | Tables                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Warehouse   | warehouses (type, vehicle_id), warehouse_stocks, bins, stock_movements, stock_transfers, stock_transfer_items, stock_counts, stock_count_items |
+| Routing     | territories, areas, routes, route_stops, trips, trip_stops                                                                                     |
+| Deliveries  | deliveries (+ trip_id, proof fields), delivery_items                                                                                           |
+| Collections | collection_assignments, collections, remittances, remittance_items, cheques                                                                    |
+| Agents      | agents (user_id, types, territory_id), agent_visits (check-in, GPS), agent_targets, agent_commissions                                          |
+| Fleet       | vehicles, drivers                                                                                                                              |
 
 ## 6. Phases
 

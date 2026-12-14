@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\CashRegisterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'name', 'warehouse_id', 'is_active'])]
 class CashRegister extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<CashRegisterFactory> */
     use HasFactory;
 

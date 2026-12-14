@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CashMovementType;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['register_session_id', 'type', 'amount', 'reason', 'user_id'])]
 class RegisterCashMovement extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

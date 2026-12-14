@@ -3,23 +3,62 @@
 namespace App\Providers;
 
 use App\Enums\Role;
+use App\Models\Agent;
+use App\Models\AgentTarget;
+use App\Models\AttendanceRecord;
+use App\Models\CashRegister;
+use App\Models\Category;
+use App\Models\Cheque;
+use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\DeliveryRoute;
+use App\Models\Employee;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\FuelLog;
 use App\Models\GoodsReceipt;
+use App\Models\Holiday;
+use App\Models\LeaveRequest;
+use App\Models\MaintenanceSchedule;
+use App\Models\Payment;
+use App\Models\PayrollRun;
+use App\Models\PayslipAdjustment;
+use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
+use App\Models\RegisterCashMovement;
+use App\Models\RegisterSession;
+use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\StockCount;
 use App\Models\StockTransfer;
+use App\Models\Supplier;
+use App\Models\SupplierPayment;
+use App\Models\SupplierProductPrice;
+use App\Models\Territory;
+use App\Models\Trip;
+use App\Models\Unit;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleServiceLog;
+use App\Models\VoidRequest;
+use App\Models\Warehouse;
+use App\Services\AuditLogger;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Permission\Models\Role as SpatieRole;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -37,6 +76,24 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureAuditing();
+    }
+
+    /**
+     * Sign-ins, failed sign-ins and sign-outs go to the audit log; model changes are logged by the Auditable trait.
+     */
+    protected function configureAuditing(): void
+    {
+        Event::listen(Login::class, fn (Login $event) => app(AuditLogger::class)->record('login', $event->user instanceof Model ? $event->user : null, 'Signed in', userId: (int) $event->user->getAuthIdentifier()));
+        Event::listen(Logout::class, fn (Logout $event) => $event->user !== null
+            ? app(AuditLogger::class)->record('logout', $event->user instanceof Model ? $event->user : null, 'Signed out', userId: (int) $event->user->getAuthIdentifier())
+            : null);
+        Event::listen(Failed::class, fn (Failed $event) => app(AuditLogger::class)->record(
+            'login_failed',
+            null,
+            'Failed sign-in for '.mb_substr((string) ($event->credentials['email'] ?? 'unknown'), 0, 200),
+            userId: $event->user !== null ? (int) $event->user->getAuthIdentifier() : null,
+        ));
     }
 
     /**
@@ -58,6 +115,40 @@ class AppServiceProvider extends ServiceProvider
             'stock_transfer' => StockTransfer::class,
             'stock_count' => StockCount::class,
             'delivery' => Delivery::class,
+            'payment' => Payment::class,
+            'void_request' => VoidRequest::class,
+            'product' => Product::class,
+            'product_unit' => ProductUnit::class,
+            'category' => Category::class,
+            'unit' => Unit::class,
+            'customer' => Customer::class,
+            'supplier' => Supplier::class,
+            'supplier_payment' => SupplierPayment::class,
+            'supplier_product_price' => SupplierProductPrice::class,
+            'warehouse' => Warehouse::class,
+            'expense' => Expense::class,
+            'expense_category' => ExpenseCategory::class,
+            'cash_register' => CashRegister::class,
+            'register_session' => RegisterSession::class,
+            'register_cash_movement' => RegisterCashMovement::class,
+            'cheque' => Cheque::class,
+            'remittance' => Remittance::class,
+            'trip' => Trip::class,
+            'agent' => Agent::class,
+            'agent_target' => AgentTarget::class,
+            'territory' => Territory::class,
+            'delivery_route' => DeliveryRoute::class,
+            'vehicle' => Vehicle::class,
+            'maintenance_schedule' => MaintenanceSchedule::class,
+            'vehicle_service_log' => VehicleServiceLog::class,
+            'fuel_log' => FuelLog::class,
+            'employee' => Employee::class,
+            'attendance_record' => AttendanceRecord::class,
+            'leave_request' => LeaveRequest::class,
+            'holiday' => Holiday::class,
+            'payroll_run' => PayrollRun::class,
+            'payslip_adjustment' => PayslipAdjustment::class,
+            'role' => SpatieRole::class,
         ]);
 
         Gate::before(fn (User $user): ?bool => $user->hasRole(Role::Admin->value) ? true : null);

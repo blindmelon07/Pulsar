@@ -1,0 +1,407 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\HolidayType;
+use App\Enums\LeaveStatus;
+use App\Enums\LeaveType;
+use App\Enums\PayBasis;
+use App\Enums\PaymentMethod;
+use App\Enums\PayrollStatus;
+use App\Enums\PayslipAdjustmentKind;
+use App\Models\AttendanceRecord;
+use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\LeaveRequest;
+use App\Models\PayrollRun;
+use App\Models\Payslip;
+use App\Models\PayslipAdjustment;
+use App\Models\User;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonPeriod;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Payroll runs and payslip computation.
+ *
+ * Each day of the period counts as one of: not employed, rest day (worked or not), regular or special holiday
+ * (worked or not), worked day, paid leave, or absence (no attendance and no approved paid leave; approved unpaid
+ * leave is an absence too).
+ *
+ * Daily-paid: basic = daily rate × (days worked + paid leave days); unworked regular holidays are paid as holiday pay.
+ * Monthly-paid: basic = monthly salary × share of the month; absences and days outside employment are deducted.
+ * Both: worked holidays earn the holiday premium, worked rest days earn the rest-day rate, approved overtime earns
+ * the overtime rate, late and undertime minutes are deducted, and agents earn commission on the period's collections.
+ *
+ * @phpstan-type RunData array{frequency: string, period_start: string, period_end: string, pay_date: string, notes: string|null}
+ * @phpstan-type AdjustmentData array{kind: string, description: string, amount: string, is_taxable: bool}
+ * @phpstan-type PayData array{expense_category_id: int, method: string, reference: string|null}
+ */
+class PayrollService
+{
+    public function __construct(
+        private DocumentNumber $numbers,
+        private PayrollContributions $contributions,
+        private AgentPerformance $agents,
+        private ExpenseService $expenses,
+    ) {}
+
+    /**
+     * @param  RunData  $data
+     */
+    public function create(array $data, User $user): PayrollRun
+    {
+        if (CarbonImmutable::parse($data['period_start'])->diffInDays(CarbonImmutable::parse($data['period_end'])) > 30) {
+            throw ValidationException::withMessages(['period_end' => 'A pay period can be at most 31 days long.']);
+        }
+
+        $overlapping = PayrollRun::query()
+            ->whereDate('period_start', '<=', $data['period_end'])
+            ->whereDate('period_end', '>=', $data['period_start'])
+            ->first();
+
+        if ($overlapping !== null) {
+            throw ValidationException::withMessages(['period_start' => "Payroll {$overlapping->number} already covers part of this period ({$overlapping->periodLabel()})."]);
+        }
+
+        return DB::transaction(function () use ($data, $user): PayrollRun {
+            $run = PayrollRun::query()->create([
+                ...$data,
+                'number' => $this->numbers->next('payroll_run'),
+                'status' => PayrollStatus::Draft,
+                'user_id' => $user->id,
+            ]);
+
+            $this->generate($run);
+
+            return $run;
+        });
+    }
+
+    /**
+     * (Re)compute every payslip of a draft run from current attendance, leaves and rates. Manual adjustments are kept.
+     */
+    public function generate(PayrollRun $run): void
+    {
+        $this->ensureStatus($run, PayrollStatus::Draft);
+
+        DB::transaction(function () use ($run): void {
+            $employees = Employee::query()
+                ->employedBetween($run->period_start->toDateString(), $run->period_end->toDateString())
+                ->where(fn ($query) => $query->where('is_active', true)->orWhereNotNull('separated_on'))
+                ->with('agent')
+                ->get();
+
+            $run->payslips()->whereNotIn('employee_id', $employees->pluck('id'))->delete();
+
+            $context = $this->context($run, $employees->pluck('id')->all());
+            $existing = $run->payslips()->with('adjustments')->get()->keyBy('employee_id');
+
+            foreach ($employees as $employee) {
+                $payslip = $existing->get($employee->id);
+                $adjustments = $payslip !== null ? $payslip->adjustments : collect();
+                $attributes = $this->compute($run, $employee, $context, $adjustments);
+
+                Payslip::query()->updateOrCreate(['payroll_run_id' => $run->id, 'employee_id' => $employee->id], $attributes);
+            }
+
+            $this->updateTotals($run);
+        });
+    }
+
+    /**
+     * @param  AdjustmentData  $data
+     */
+    public function addAdjustment(Payslip $payslip, array $data): PayslipAdjustment
+    {
+        $this->ensureStatus($payslip->payrollRun, PayrollStatus::Draft);
+
+        return DB::transaction(function () use ($payslip, $data): PayslipAdjustment {
+            $adjustment = $payslip->adjustments()->create([
+                'kind' => PayslipAdjustmentKind::from($data['kind']),
+                'description' => $data['description'],
+                'amount' => Money::fromCents(Money::toCents($data['amount'])),
+                'is_taxable' => $data['kind'] === PayslipAdjustmentKind::Earning->value ? $data['is_taxable'] : true,
+            ]);
+
+            $this->recalculate($payslip);
+
+            if (Money::toCents($payslip->net_pay) < 0) {
+                throw ValidationException::withMessages(['amount' => 'This deduction would make the net pay negative.']);
+            }
+
+            return $adjustment;
+        });
+    }
+
+    public function removeAdjustment(PayslipAdjustment $adjustment): void
+    {
+        $payslip = $adjustment->payslip;
+        $this->ensureStatus($payslip->payrollRun, PayrollStatus::Draft);
+
+        DB::transaction(function () use ($adjustment, $payslip): void {
+            $adjustment->delete();
+            $this->recalculate($payslip);
+        });
+    }
+
+    public function finalize(PayrollRun $run): void
+    {
+        $this->ensureStatus($run, PayrollStatus::Draft);
+
+        if (! $run->payslips()->exists()) {
+            throw ValidationException::withMessages(['run' => 'This payroll has no payslips. Add employees, then regenerate it.']);
+        }
+
+        $run->update(['status' => PayrollStatus::Finalized, 'finalized_at' => now()]);
+    }
+
+    public function reopen(PayrollRun $run): void
+    {
+        $this->ensureStatus($run, PayrollStatus::Finalized);
+        $run->update(['status' => PayrollStatus::Draft, 'finalized_at' => null]);
+    }
+
+    /**
+     * Mark a finalized run paid and post its gross pay as one expense.
+     *
+     * @param  PayData  $data
+     */
+    public function pay(PayrollRun $run, array $data, User $user): void
+    {
+        $this->ensureStatus($run, PayrollStatus::Finalized);
+
+        DB::transaction(function () use ($run, $data, $user): void {
+            $withheld = Money::fromCents(Money::toCents($run->gross_total) - Money::toCents($run->net_total));
+            $expense = $this->expenses->create([
+                'expense_category_id' => $data['expense_category_id'],
+                'expense_date' => now()->toDateString(),
+                'payee' => 'Employees',
+                'description' => mb_substr("Payroll {$run->number} ({$run->periodLabel()}): net {$run->net_total}, withheld {$withheld}", 0, 255),
+                'amount' => $run->gross_total,
+                'method' => PaymentMethod::from($data['method'])->value,
+                'reference' => $data['reference'],
+                'from_register' => false,
+            ], $user);
+
+            $run->update(['status' => PayrollStatus::Paid, 'paid_at' => now(), 'expense_id' => $expense->id]);
+        });
+    }
+
+    public function delete(PayrollRun $run): void
+    {
+        $this->ensureStatus($run, PayrollStatus::Draft);
+        $run->delete();
+    }
+
+    private function recalculate(Payslip $payslip): void
+    {
+        $run = $payslip->payrollRun;
+        $employee = $payslip->employee()->with('agent')->firstOrFail();
+
+        $payslip->update($this->compute($run, $employee, $this->context($run, [$employee->id]), $payslip->adjustments()->get()));
+        $this->updateTotals($run);
+    }
+
+    private function updateTotals(PayrollRun $run): void
+    {
+        $payslips = $run->payslips()->get(['gross_pay', 'net_pay']);
+        $gross = $payslips->sum(fn (Payslip $payslip): int => Money::toCents($payslip->gross_pay));
+        $net = $payslips->sum(fn (Payslip $payslip): int => Money::toCents($payslip->net_pay));
+
+        $run->update([
+            'gross_total' => Money::fromCents($gross),
+            'deductions_total' => Money::fromCents($gross - $net),
+            'net_total' => Money::fromCents($net),
+        ]);
+    }
+
+    /**
+     * Attendance, approved leaves and holidays in the run's period for the given employees.
+     *
+     * @param  list<int>  $employeeIds
+     * @return array{attendance: Collection<int, Collection<string, AttendanceRecord>>, leaves: Collection<int, Collection<int, LeaveRequest>>, holidays: Collection<string, HolidayType>}
+     */
+    private function context(PayrollRun $run, array $employeeIds): array
+    {
+        [$start, $end] = [$run->period_start->toDateString(), $run->period_end->toDateString()];
+
+        return [
+            'attendance' => AttendanceRecord::query()
+                ->whereIn('employee_id', $employeeIds)
+                ->whereDate('work_date', '>=', $start)
+                ->whereDate('work_date', '<=', $end)
+                ->get()
+                ->groupBy('employee_id')
+                ->map(fn (Collection $records): Collection => $records->keyBy(fn (AttendanceRecord $record): string => $record->work_date->toDateString())),
+            'leaves' => LeaveRequest::query()
+                ->whereIn('employee_id', $employeeIds)
+                ->where('status', LeaveStatus::Approved)
+                ->where('type', '!=', LeaveType::Unpaid)
+                ->whereDate('starts_on', '<=', $end)
+                ->whereDate('ends_on', '>=', $start)
+                ->get()
+                ->groupBy('employee_id'),
+            'holidays' => Holiday::query()
+                ->whereDate('date', '>=', $start)
+                ->whereDate('date', '<=', $end)
+                ->get()
+                ->mapWithKeys(fn (Holiday $holiday): array => [$holiday->date->toDateString() => $holiday->type]),
+        ];
+    }
+
+    /**
+     * @param  array{attendance: Collection<int, Collection<string, AttendanceRecord>>, leaves: Collection<int, Collection<int, LeaveRequest>>, holidays: Collection<string, HolidayType>}  $context
+     * @param  Collection<int, PayslipAdjustment>  $adjustments
+     * @return array<string, mixed>
+     */
+    private function compute(PayrollRun $run, Employee $employee, array $context, Collection $adjustments): array
+    {
+        /** @var array{days_per_month: int, hours_per_day: int, overtime_multiplier: float, rest_day_multiplier: float, regular_holiday_multiplier: float, special_holiday_multiplier: float} $config */
+        $config = config('pulsar.payroll');
+        $frequency = $run->frequency;
+        $isMonthly = $employee->pay_basis === PayBasis::Monthly;
+
+        $rateCents = Money::toCents($employee->rate);
+        $monthlyCents = $isMonthly ? $rateCents : $rateCents * $config['days_per_month'];
+        $daily = $isMonthly ? $rateCents / $config['days_per_month'] : (float) $rateCents;
+        $perMinute = $daily / ($config['hours_per_day'] * 60);
+
+        /** @var Collection<string, AttendanceRecord> $attendance */
+        $attendance = $context['attendance']->get($employee->id, collect());
+        /** @var Collection<int, LeaveRequest> $leaves */
+        $leaves = $context['leaves']->get($employee->id, collect());
+
+        $days = ['worked' => 0, 'paid_leave' => 0, 'absent' => 0, 'holiday' => 0, 'rest_worked' => 0];
+        $minutes = ['late' => 0, 'undertime' => 0, 'overtime' => 0];
+        $holidayPremium = 0.0;
+
+        foreach (CarbonPeriod::create($run->period_start, $run->period_end) as $date) {
+            $key = $date->toDateString();
+
+            if (! $employee->isEmployedOn($date)) {
+                $days['absent'] += $isMonthly ? 1 : 0;
+
+                continue;
+            }
+
+            $record = $attendance->get($key);
+            $present = $record?->time_in !== null;
+
+            if ($present) {
+                $minutes['late'] += $record->minutes_late;
+                $minutes['undertime'] += $record->minutes_undertime;
+                $minutes['overtime'] += $record->overtime_minutes;
+            }
+
+            $holiday = $context['holidays']->get($key);
+
+            if ($employee->isRestDay($date)) {
+                $days['rest_worked'] += $present ? 1 : 0;
+            } elseif ($holiday !== null) {
+                $multiplier = $holiday === HolidayType::Regular ? $config['regular_holiday_multiplier'] : $config['special_holiday_multiplier'];
+
+                if ($present) {
+                    $days['worked']++;
+                    $holidayPremium += $daily * ($multiplier - 1);
+                } elseif ($holiday === HolidayType::Regular && ! $isMonthly) {
+                    $days['holiday']++;
+                }
+            } elseif ($present) {
+                $days['worked']++;
+            } elseif ($leaves->contains(fn (LeaveRequest $leave): bool => $date->between($leave->starts_on, $leave->ends_on))) {
+                $days['paid_leave']++;
+            } else {
+                $days['absent']++;
+            }
+        }
+
+        $basic = $isMonthly
+            ? (int) round($monthlyCents * $frequency->shareOfMonth())
+            : (int) round($daily * ($days['worked'] + $days['paid_leave']));
+        $holidayPay = (int) round($holidayPremium + ($isMonthly ? 0 : $daily * $days['holiday']));
+        $restDayPay = (int) round($daily * $config['rest_day_multiplier'] * $days['rest_worked']);
+        $overtimePay = (int) round($perMinute * $config['overtime_multiplier'] * $minutes['overtime']);
+        $absence = $isMonthly ? min($basic, (int) round($daily * $days['absent'])) : 0;
+        $tardiness = (int) round($perMinute * ($minutes['late'] + $minutes['undertime']));
+        $commission = $this->commission($employee, $run);
+
+        $earnings = $adjustments->filter(fn (PayslipAdjustment $adjustment): bool => $adjustment->kind === PayslipAdjustmentKind::Earning);
+        $otherEarnings = $earnings->sum(fn (PayslipAdjustment $adjustment): int => Money::toCents($adjustment->amount));
+        $nonTaxable = $earnings->reject(fn (PayslipAdjustment $adjustment): bool => $adjustment->is_taxable)->sum(fn (PayslipAdjustment $adjustment): int => Money::toCents($adjustment->amount));
+        $otherDeductions = $adjustments->filter(fn (PayslipAdjustment $adjustment): bool => $adjustment->kind === PayslipAdjustmentKind::Deduction)
+            ->sum(fn (PayslipAdjustment $adjustment): int => Money::toCents($adjustment->amount));
+
+        $gross = max(0, $basic + $overtimePay + $holidayPay + $restDayPay + $commission + $otherEarnings - $absence - $tardiness);
+
+        [$sss, $philhealth, $pagibig, $tax] = [0, 0, 0, 0];
+
+        if ($employee->has_government_deductions) {
+            $share = $frequency->shareOfMonth();
+            $sss = (int) round($this->contributions->sss($monthlyCents) * $share);
+            $philhealth = (int) round($this->contributions->philhealth($monthlyCents) * $share);
+            $pagibig = (int) round($this->contributions->pagibig($monthlyCents) * $share);
+            $taxable = max(0, $gross - $nonTaxable - $sss - $philhealth - $pagibig);
+            $tax = $this->contributions->withholdingTax($taxable, $frequency->periodsPerYear());
+        }
+
+        return [
+            'pay_basis' => $employee->pay_basis,
+            'rate' => $employee->rate,
+            'daily_rate' => Money::fromCents((int) round($daily)),
+            'days_worked' => $days['worked'],
+            'paid_leave_days' => $days['paid_leave'],
+            'absent_days' => $days['absent'],
+            'holiday_days' => $days['holiday'],
+            'rest_days_worked' => $days['rest_worked'],
+            'late_minutes' => $minutes['late'],
+            'undertime_minutes' => $minutes['undertime'],
+            'overtime_minutes' => $minutes['overtime'],
+            'basic_pay' => Money::fromCents($basic),
+            'overtime_pay' => Money::fromCents($overtimePay),
+            'holiday_pay' => Money::fromCents($holidayPay),
+            'rest_day_pay' => Money::fromCents($restDayPay),
+            'commission' => Money::fromCents($commission),
+            'other_earnings' => Money::fromCents($otherEarnings),
+            'absence_deduction' => Money::fromCents($absence),
+            'tardiness_deduction' => Money::fromCents($tardiness),
+            'gross_pay' => Money::fromCents($gross),
+            'sss' => Money::fromCents($sss),
+            'philhealth' => Money::fromCents($philhealth),
+            'pagibig' => Money::fromCents($pagibig),
+            'withholding_tax' => Money::fromCents($tax),
+            'other_deductions' => Money::fromCents($otherDeductions),
+            'net_pay' => Money::fromCents($gross - $sss - $philhealth - $pagibig - $tax - $otherDeductions),
+        ];
+    }
+
+    /**
+     * Commission on the field collections the employee's agent profile recorded during the period.
+     */
+    private function commission(Employee $employee, PayrollRun $run): int
+    {
+        $agent = $employee->agent;
+
+        if ($agent === null || (float) $agent->commission_rate <= 0) {
+            return 0;
+        }
+
+        $collections = $this->agents->collectionsBetween(
+            $agent,
+            CarbonImmutable::parse($run->period_start)->startOfDay(),
+            CarbonImmutable::parse($run->period_end)->endOfDay(),
+        );
+
+        return $this->agents->commissionOn($agent, $collections);
+    }
+
+    private function ensureStatus(PayrollRun $run, PayrollStatus $status): void
+    {
+        if ($run->status !== $status) {
+            throw ValidationException::withMessages(['run' => "Payroll {$run->number} is {$run->status->label()}; this needs it to be {$status->label()}."]);
+        }
+    }
+}

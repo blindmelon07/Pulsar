@@ -40,12 +40,7 @@ class AgentPerformance
             ->get(['amount_due', 'returned_total'])
             ->sum(fn (Sale $sale): int => Money::toCents($sale->amount_due) - Money::toCents($sale->returned_total));
 
-        $collections = Payment::query()
-            ->where('user_id', $agent->user_id)
-            ->whereNull('register_session_id')
-            ->whereBetween('paid_at', [$start, $end])
-            ->get(['amount'])
-            ->sum(fn (Payment $payment): int => Money::toCents($payment->amount));
+        $collections = $this->collectionsBetween($agent, $start, $end);
 
         $target = AgentTarget::query()->where('agent_id', $agent->id)->whereDate('month', $start->toDateString())->first();
 
@@ -54,8 +49,29 @@ class AgentPerformance
             'sales_target' => $target->sales_target ?? '0.00',
             'collections' => Money::fromCents($collections),
             'collection_target' => $target->collection_target ?? '0.00',
-            'commission' => Money::fromCents((int) round($collections * (float) $agent->commission_rate / 100)),
+            'commission' => Money::fromCents($this->commissionOn($agent, $collections)),
         ];
+    }
+
+    /**
+     * Field collections the agent recorded between the two moments, in centavos.
+     */
+    public function collectionsBetween(Agent $agent, CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        return Payment::query()
+            ->where('user_id', $agent->user_id)
+            ->whereNull('register_session_id')
+            ->whereBetween('paid_at', [$start, $end])
+            ->get(['amount'])
+            ->sum(fn (Payment $payment): int => Money::toCents($payment->amount));
+    }
+
+    /**
+     * Commission in centavos on an amount of collections, at the agent's rate.
+     */
+    public function commissionOn(Agent $agent, int $collectionsCents): int
+    {
+        return (int) round($collectionsCents * (float) $agent->commission_rate / 100);
     }
 
     /**

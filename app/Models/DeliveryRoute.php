@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\DeliveryRouteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -28,6 +29,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'name', 'territory_id', 'visit_days', 'notes', 'is_active'])]
 class DeliveryRoute extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<DeliveryRouteFactory> */
     use HasFactory;
 

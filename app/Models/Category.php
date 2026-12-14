@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'description'])]
 class Category extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<CategoryFactory> */
     use HasFactory;
 

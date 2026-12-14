@@ -40,6 +40,13 @@ import {
     ChartColumn,
     ChartPie,
     Table2,
+    Banknote,
+    CalendarDays,
+    CalendarOff,
+    ClockArrowUp,
+    IdCard,
+    UserCheck,
+    History,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -78,6 +85,13 @@ import { index as stockTransfersIndex } from '@/routes/stock-transfers';
 import { index as territoriesIndex } from '@/routes/territories';
 import { index as tripsIndex } from '@/routes/trips';
 import { index as vehiclesIndex } from '@/routes/vehicles';
+import { index as attendanceIndex } from '@/routes/attendance';
+import { index as employeesIndex } from '@/routes/employees';
+import { index as holidaysIndex } from '@/routes/holidays';
+import { index as leavesIndex } from '@/routes/leaves';
+import { index as payrollIndex } from '@/routes/payroll-runs';
+import { show as timeClock } from '@/routes/time-clock';
+import { index as auditLogIndex } from '@/routes/audit-log';
 import {
     builder as reportBuilder,
     financial as financialDashboard,
@@ -107,6 +121,12 @@ const sections: NavSection[] = [
                 href: fieldHome.url(),
                 icon: Smartphone,
                 permission: 'field.use',
+            },
+            {
+                label: 'Time clock',
+                href: timeClock.url(),
+                icon: ClockArrowUp,
+                permission: 'attendance.clock',
             },
         ],
     },
@@ -292,6 +312,41 @@ const sections: NavSection[] = [
         ],
     },
     {
+        title: 'HR & payroll',
+        items: [
+            {
+                label: 'Employees',
+                href: employeesIndex.url(),
+                icon: IdCard,
+                permission: 'hr.manage',
+            },
+            {
+                label: 'Attendance',
+                href: attendanceIndex.url(),
+                icon: UserCheck,
+                permission: 'hr.manage',
+            },
+            {
+                label: 'Leaves',
+                href: leavesIndex.url(),
+                icon: CalendarOff,
+                permission: 'hr.manage',
+            },
+            {
+                label: 'Holidays',
+                href: holidaysIndex.url(),
+                icon: CalendarDays,
+                permission: 'hr.manage',
+            },
+            {
+                label: 'Payroll',
+                href: payrollIndex.url(),
+                icon: Banknote,
+                permission: 'payroll.manage',
+            },
+        ],
+    },
+    {
         title: 'Reports',
         items: [
             {
@@ -345,6 +400,12 @@ const sections: NavSection[] = [
                 href: rolesIndex.url(),
                 icon: ShieldCheck,
                 permission: 'roles.manage',
+            },
+            {
+                label: 'Audit log',
+                href: auditLogIndex.url(),
+                icon: History,
+                permission: 'audit.view',
             },
         ],
     },

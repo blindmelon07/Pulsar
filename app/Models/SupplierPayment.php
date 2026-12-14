@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentMethod;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['number', 'supplier_id', 'purchase_order_id', 'method', 'amount', 'reference', 'paid_date', 'notes', 'user_id'])]
 class SupplierPayment extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DiscountType;
 use App\Enums\QuotationStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,6 +40,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Quotation extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

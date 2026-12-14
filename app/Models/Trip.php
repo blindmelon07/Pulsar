@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TripStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +37,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['number', 'route_id', 'trip_date', 'vehicle_id', 'warehouse_id', 'driver_id', 'helper_id', 'sales_agent_id', 'status', 'picked_at', 'loaded_at', 'started_at', 'completed_at', 'notes', 'user_id'])]
 class Trip extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

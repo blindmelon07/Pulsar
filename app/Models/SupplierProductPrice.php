@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['supplier_id', 'product_id', 'product_unit_id', 'unit_cost', 'last_purchased_on'])]
 class SupplierProductPrice extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

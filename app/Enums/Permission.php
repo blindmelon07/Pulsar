@@ -42,6 +42,10 @@ enum Permission: string
     case FieldUse = 'field.use';
     case RemittancesManage = 'remittances.manage';
     case ReportsView = 'reports.view';
+    case HrManage = 'hr.manage';
+    case AttendanceClock = 'attendance.clock';
+    case PayrollManage = 'payroll.manage';
+    case AuditView = 'audit.view';
 
     public function label(): string
     {
@@ -72,7 +76,7 @@ enum Permission: string
             self::PurchasesPay => 'Record supplier payments',
             self::ExpensesManage => 'Record and manage expenses',
             self::StatementsView => 'View customer and supplier statements',
-            self::FleetManage => 'Manage vehicles, agents, territories, routes and targets',
+            self::FleetManage => 'Manage vehicles and their maintenance and fuel logs, agents, territories, routes and targets',
             self::TripsManage => 'Plan and run delivery trips, print pick lists',
             self::DeliveriesManage => 'Create and track deliveries',
             self::TransfersManage => 'Transfer stock between warehouses',
@@ -81,6 +85,10 @@ enum Permission: string
             self::FieldUse => 'Use the field app (deliver, collect, van sales)',
             self::RemittancesManage => 'Receive agent remittances and manage cheques',
             self::ReportsView => 'View reports, the financial dashboard and the report builder',
+            self::HrManage => 'Manage employees, attendance, leaves and holidays',
+            self::AttendanceClock => 'Clock in and out on the time clock',
+            self::PayrollManage => 'Run, finalize and pay payroll; view payslips',
+            self::AuditView => 'View the audit log of changes and sign-ins',
         };
     }
 
@@ -91,6 +99,8 @@ enum Permission: string
             self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDiscountOverride => 'Sales',
             self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
             self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',
+            self::HrManage, self::AttendanceClock, self::PayrollManage => 'HR and payroll',
+            self::AuditView => 'Administration',
             default => ucfirst(explode('.', $this->value)[0]),
         };
     }

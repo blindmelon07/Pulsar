@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WarehouseType;
+use App\Models\Concerns\Auditable;
 use Database\Factories\WarehouseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'name', 'type', 'vehicle_id', 'address', 'is_active'])]
 class Warehouse extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<WarehouseFactory> */
     use HasFactory;
 

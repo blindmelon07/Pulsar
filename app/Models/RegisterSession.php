@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\RegisterSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -33,6 +34,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['cash_register_id', 'opened_by', 'opening_float', 'opened_at', 'closed_by', 'closed_at', 'expected_cash', 'counted_cash', 'variance', 'cash_breakdown', 'closing_notes'])]
 class RegisterSession extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<RegisterSessionFactory> */
     use HasFactory;
 

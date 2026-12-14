@@ -39,6 +39,7 @@ return [
         'stock_transfer' => ['prefix' => 'TR-', 'padding' => 6],
         'stock_count' => ['prefix' => 'SC-', 'padding' => 6],
         'remittance' => ['prefix' => 'RM-', 'padding' => 6],
+        'payroll_run' => ['prefix' => 'PR-', 'padding' => 6],
     ],
 
     /*
@@ -71,5 +72,93 @@ return [
     */
 
     'denominations' => [1000, 500, 200, 100, 50, 20, 10, 5, 1, 0.25],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Audit log
+    |--------------------------------------------------------------------------
+    |
+    | Entries older than this many days are deleted by the scheduled
+    | `model:prune` command.
+    |
+    */
+
+    'audit' => [
+        'retention_days' => (int) env('AUDIT_RETENTION_DAYS', 730),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fleet maintenance
+    |--------------------------------------------------------------------------
+    |
+    | A maintenance item or vehicle document shows as "due soon" this many
+    | kilometres or days before it falls due.
+    |
+    */
+
+    'fleet' => [
+        'due_soon_km' => 500,
+        'due_soon_days' => 14,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Attendance and payroll
+    |--------------------------------------------------------------------------
+    |
+    | days_per_month converts a monthly salary to a daily rate (and a daily rate
+    | to a monthly equivalent for contributions). Multipliers apply to the daily
+    | or hourly rate. Holiday and overtime premiums follow the Labor Code basics.
+    |
+    | Contribution and tax tables change by government circular: review the SSS,
+    | PhilHealth, Pag-IBIG and BIR values below whenever a new schedule takes
+    | effect. Contributions are computed on the monthly equivalent of the rate
+    | and split evenly across the pay periods of the month. Withholding tax is
+    | computed by annualizing the period's taxable pay against the TRAIN table.
+    |
+    */
+
+    'payroll' => [
+        'days_per_month' => 26,
+        'hours_per_day' => 8,
+        'break_minutes' => 60,
+        'grace_minutes' => 0,
+        'overtime_multiplier' => 1.25,
+        'rest_day_multiplier' => 1.30,
+        'regular_holiday_multiplier' => 2.00,
+        'special_holiday_multiplier' => 1.30,
+
+        'sss' => [
+            'employee_rate' => 5.0,
+            'min_salary_credit' => 5000,
+            'max_salary_credit' => 35000,
+            'salary_credit_step' => 500,
+        ],
+
+        'philhealth' => [
+            'rate' => 5.0,
+            'employee_share' => 0.5,
+            'floor' => 10000,
+            'ceiling' => 100000,
+        ],
+
+        'pagibig' => [
+            'employee_rate' => 2.0,
+            'low_income_rate' => 1.0,
+            'low_income_threshold' => 1500,
+            'max_fund_salary' => 10000,
+        ],
+
+        // Annual taxable income brackets: [over, tax on the "over" amount, rate on the excess in percent].
+        'tax_brackets' => [
+            [0, 0, 0],
+            [250000, 0, 15],
+            [400000, 22500, 20],
+            [800000, 102500, 25],
+            [2000000, 402500, 30],
+            [8000000, 2202500, 35],
+        ],
+    ],
 
 ];

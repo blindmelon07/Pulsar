@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\AgentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +32,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['user_id', 'code', 'is_sales_agent', 'is_driver', 'is_collector', 'territory_id', 'van_warehouse_id', 'phone', 'license_number', 'commission_rate', 'is_active'])]
 class Agent extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<AgentFactory> */
     use HasFactory;
 

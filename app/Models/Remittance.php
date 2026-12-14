@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['number', 'agent_id', 'received_by', 'register_cash_movement_id', 'cash_expected', 'cash_received', 'cheques_total', 'cheques_count', 'other_total', 'variance', 'notes'])]
 class Remittance extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import { Building2, Package, Truck, Wallet, Warehouse } from 'lucide-react';
+import type { DashboardAlert } from '@/components/dashboard-alerts';
+import { DashboardAlerts } from '@/components/dashboard-alerts';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -72,10 +74,12 @@ function ListSkeleton() {
 
 export default function Dashboard({
     stats,
+    alerts,
     lowStock,
     recentMovements,
 }: {
     stats: Stats;
+    alerts?: DashboardAlert[];
     lowStock?: LowStockItem[];
     recentMovements?: RecentMovement[];
 }) {
@@ -115,6 +119,8 @@ export default function Dashboard({
                     icon={Wallet}
                 />
             </div>
+
+            <DashboardAlerts alerts={alerts} />
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card>

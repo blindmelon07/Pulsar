@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UserRequest;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -46,10 +47,11 @@ class UserController extends Controller
         ]);
     }
 
-    public function store(UserRequest $request): RedirectResponse
+    public function store(UserRequest $request, AuditLogger $audit): RedirectResponse
     {
         $user = User::query()->create(Arr::except($request->validated(), 'roles'));
         $user->syncRoles($request->validated('roles', []));
+        $audit->record('roles_changed', $user, $user->email, ['roles' => []], ['roles' => $user->getRoleNames()->sort()->values()->all()]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "User {$user->name} created."]);
 
@@ -67,7 +69,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(UserRequest $request, User $user): RedirectResponse
+    public function update(UserRequest $request, User $user, AuditLogger $audit): RedirectResponse
     {
         $isSelf = $request->user()?->is($user) ?? false;
 
@@ -81,8 +83,14 @@ class UserController extends Controller
             $attributes['password'] = $request->validated('password');
         }
 
+        $rolesBefore = $user->getRoleNames()->sort()->values()->all();
         $user->update($attributes);
         $user->syncRoles($request->validated('roles', []));
+        $rolesAfter = $user->refresh()->getRoleNames()->sort()->values()->all();
+
+        if ($rolesBefore !== $rolesAfter) {
+            $audit->record('roles_changed', $user, $user->email, ['roles' => $rolesBefore], ['roles' => $rolesAfter]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'User updated.']);
 

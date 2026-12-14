@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -32,6 +33,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['sku', 'barcode', 'name', 'description', 'category_id', 'unit_id', 'cost', 'price', 'reorder_level', 'is_active'])]
 class Product extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<ProductFactory> */
     use HasFactory, SoftDeletes;
 

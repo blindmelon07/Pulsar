@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TransferStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['number', 'from_warehouse_id', 'to_warehouse_id', 'status', 'trip_id', 'user_id', 'dispatched_at', 'dispatched_by', 'received_at', 'received_by', 'notes'])]
 class StockTransfer extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *

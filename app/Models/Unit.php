@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\UnitFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'abbreviation'])]
 class Unit extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<UnitFactory> */
     use HasFactory;
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -31,6 +32,8 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'name', 'contact_person', 'phone', 'email', 'address', 'tin', 'payment_terms_days', 'notes', 'is_active'])]
 class Supplier extends Model
 {
+    use Auditable;
+
     /** @use HasFactory<SupplierFactory> */
     use HasFactory, SoftDeletes;
 

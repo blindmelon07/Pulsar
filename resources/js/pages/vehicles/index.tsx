@@ -1,17 +1,17 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Pencil, Plus, Truck } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Checkbox, Input, Select } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { store, update } from '@/routes/vehicles';
+import { show, store, update } from '@/routes/vehicles';
 import type { Option } from '@/types';
 
 type VehicleRow = {
@@ -21,8 +21,12 @@ type VehicleRow = {
     type: string;
     type_label: string;
     capacity_kg: number | null;
+    odometer_km: number;
+    registration_expires_on: string | null;
+    insurance_expires_on: string | null;
     is_active: boolean;
     warehouse: string | null;
+    alerts: { label: string; status: string; detail: string }[];
 };
 
 function VehicleDialog({
@@ -41,6 +45,9 @@ function VehicleDialog({
         name: vehicle?.name ?? '',
         type: vehicle?.type ?? 'van',
         capacity_kg: vehicle?.capacity_kg ? String(vehicle.capacity_kg) : '',
+        odometer_km: vehicle ? String(vehicle.odometer_km) : '',
+        registration_expires_on: vehicle?.registration_expires_on ?? '',
+        insurance_expires_on: vehicle?.insurance_expires_on ?? '',
         is_active: vehicle?.is_active ?? true,
     });
 
@@ -104,6 +111,39 @@ function VehicleDialog({
                         onChange={(e) => setData('capacity_kg', e.target.value)}
                     />
                 </Field>
+                <Field label="Odometer (km)" error={errors.odometer_km}>
+                    <Input
+                        type="number"
+                        min="0"
+                        value={data.odometer_km}
+                        onChange={(e) => setData('odometer_km', e.target.value)}
+                    />
+                </Field>
+                <div />
+                <Field
+                    label="Registration expires"
+                    error={errors.registration_expires_on}
+                >
+                    <Input
+                        type="date"
+                        value={data.registration_expires_on}
+                        onChange={(e) =>
+                            setData('registration_expires_on', e.target.value)
+                        }
+                    />
+                </Field>
+                <Field
+                    label="Insurance expires"
+                    error={errors.insurance_expires_on}
+                >
+                    <Input
+                        type="date"
+                        value={data.insurance_expires_on}
+                        onChange={(e) =>
+                            setData('insurance_expires_on', e.target.value)
+                        }
+                    />
+                </Field>
                 <Checkbox
                     id="is_active"
                     label="Active"
@@ -145,7 +185,7 @@ export default function VehiclesIndex({
         <>
             <PageHeader
                 title="Vehicles"
-                description="Delivery vehicles. Link a van warehouse to a vehicle on the warehouse form to track stock on board."
+                description="Delivery vehicles, their maintenance and fuel. Link a van warehouse to a vehicle on the warehouse form to track stock on board."
                 actions={
                     <Button onClick={() => openDialog(null)}>
                         <Plus />
@@ -163,6 +203,8 @@ export default function VehiclesIndex({
                                 <TH>Vehicle</TH>
                                 <TH>Type</TH>
                                 <TH className="text-right">Capacity</TH>
+                                <TH className="text-right">Odometer</TH>
+                                <TH>Maintenance</TH>
                                 <TH>Van stock</TH>
                                 <TH>Status</TH>
                                 <TH className="w-12" />
@@ -172,9 +214,12 @@ export default function VehiclesIndex({
                             {vehicles.map((vehicle) => (
                                 <TR key={vehicle.id}>
                                     <TD>
-                                        <span className="font-medium text-slate-900">
+                                        <Link
+                                            href={show.url(vehicle.id)}
+                                            className="font-medium text-primary hover:underline"
+                                        >
                                             {vehicle.plate_number}
-                                        </span>
+                                        </Link>
                                         <p className="text-xs text-slate-500">
                                             {vehicle.name}
                                         </p>
@@ -184,6 +229,33 @@ export default function VehiclesIndex({
                                         {vehicle.capacity_kg
                                             ? `${vehicle.capacity_kg.toLocaleString()} kg`
                                             : '—'}
+                                    </TD>
+                                    <TD className="text-right tabular-nums">
+                                        {vehicle.odometer_km.toLocaleString()}{' '}
+                                        km
+                                    </TD>
+                                    <TD>
+                                        {vehicle.alerts.length === 0 ? (
+                                            <Badge tone="green">
+                                                Up to date
+                                            </Badge>
+                                        ) : (
+                                            <div className="flex flex-wrap gap-1">
+                                                {vehicle.alerts.map((alert) => (
+                                                    <Badge
+                                                        key={alert.label}
+                                                        tone={
+                                                            alert.status ===
+                                                            'overdue'
+                                                                ? 'red'
+                                                                : 'amber'
+                                                        }
+                                                    >
+                                                        {alert.label}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        )}
                                     </TD>
                                     <TD>
                                         {vehicle.warehouse ?? (

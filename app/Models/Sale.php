@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DiscountType;
 use App\Enums\PaymentStatus;
 use App\Enums\SaleStatus;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,6 +65,8 @@ use Illuminate\Support\Carbon;
 ])]
 class Sale extends Model
 {
+    use Auditable;
+
     /**
      * Get the attributes that should be cast.
      *
