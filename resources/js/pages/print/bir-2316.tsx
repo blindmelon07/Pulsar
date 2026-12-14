@@ -1,17 +1,8 @@
+import type { Company } from '@/components/company';
 import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatMoney } from '@/lib/format';
-
-type Company = {
-    name: string;
-    tin: string | null;
-    rdo: string | null;
-    address: string | null;
-    zip: string | null;
-    signatory_name: string | null;
-    signatory_title: string | null;
-};
 
 type Compensation = {
     employee_id: number;

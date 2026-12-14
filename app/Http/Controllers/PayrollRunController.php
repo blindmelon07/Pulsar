@@ -11,6 +11,7 @@ use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PayslipAdjustment;
 use App\Models\User;
+use App\Services\CompanySettings;
 use App\Services\PayrollService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -235,7 +236,7 @@ class PayrollRunController extends Controller
             ->with(['employee', 'adjustments', 'loanPayments.loan:id,number,type'])]);
 
         return Inertia::render('print/payslips', [
-            'company' => config('app.name'),
+            'company' => app(CompanySettings::class)->all(),
             'run' => [
                 'number' => $payrollRun->number,
                 'period' => $payrollRun->periodLabel(),

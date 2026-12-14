@@ -1,3 +1,5 @@
+import type { Company } from '@/components/company';
+import { CompanyLogo } from '@/components/company';
 import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useEffect } from 'react';
@@ -78,7 +80,7 @@ export default function Receipt({
     sale: ReceiptSale;
     items: ReceiptItem[];
     payments: { method: string; amount: string; reference: string | null }[];
-    company: string;
+    company: Company;
 }) {
     useEffect(() => {
         const timer = setTimeout(() => window.print(), 400);
@@ -94,7 +96,13 @@ export default function Receipt({
             </style>
             <div className="mx-auto w-[80mm] bg-white p-4 font-mono text-[11px] leading-snug text-black shadow print:shadow-none">
                 <div className="text-center">
-                    <p className="text-sm font-bold">{company}</p>
+                    <CompanyLogo
+                        company={company}
+                        className="mx-auto mb-1 h-10 grayscale"
+                    />
+                    <p className="text-sm font-bold">{company.name}</p>
+                    {company.address && <p>{company.address}</p>}
+                    {company.tin && <p>TIN {company.tin}</p>}
                     <p>SALES INVOICE</p>
                     <p className="font-bold">{sale.number}</p>
                     <p>{formatDateTime(sale.sold_at)}</p>

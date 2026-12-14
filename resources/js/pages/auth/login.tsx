@@ -1,13 +1,14 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Checkbox, Input } from '@/components/ui/input';
 import { store } from '@/routes/login';
 
-export default function Login() {
+export default function Login({ email }: { email: string }) {
+    const { tenant } = usePage().props;
     const { data, setData, post, processing, errors, reset } = useForm({
-        email: '',
+        email,
         password: '',
         remember: false,
     });
@@ -33,7 +34,9 @@ export default function Login() {
                         />
                         <h1 className="sr-only">Pulsar POS</h1>
                         <p className="text-sm text-slate-500">
-                            Sign in to continue
+                            {tenant
+                                ? `Sign in to ${tenant.name}`
+                                : 'Sign in to continue'}
                         </p>
                     </div>
                     <Field label="Email" htmlFor="email" error={errors.email}>
@@ -41,7 +44,7 @@ export default function Login() {
                             id="email"
                             type="email"
                             autoComplete="username"
-                            autoFocus
+                            autoFocus={!email}
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
                             aria-invalid={!!errors.email}
@@ -54,6 +57,7 @@ export default function Login() {
                     >
                         <Input
                             id="password"
+                            autoFocus={!!email}
                             type="password"
                             autoComplete="current-password"
                             value={data.password}

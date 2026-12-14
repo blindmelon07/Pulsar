@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AnnualCompensation;
+use App\Services\CompanySettings;
 use App\Services\Reports\ReportResult;
 use App\Support\Money;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class TaxCertificateController extends Controller
             'totals' => collect(self::MONEY)->mapWithKeys(fn (string $key): array => [
                 $key => Money::fromCents($rows->sum(fn (array $row): int => Money::toCents($row[$key]))),
             ]),
-            'company' => config('pulsar.company'),
+            'company' => app(CompanySettings::class)->all(),
         ]);
     }
 
@@ -49,7 +50,7 @@ class TaxCertificateController extends Controller
         return Inertia::render('print/bir-2316', [
             'year' => $year,
             'employees' => $this->rows($year, $employee !== null ? [(int) $employee] : null)->values(),
-            'company' => config('pulsar.company'),
+            'company' => app(CompanySettings::class)->all(),
         ]);
     }
 

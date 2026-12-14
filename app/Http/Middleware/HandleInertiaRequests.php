@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -45,12 +46,24 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'tenant' => tenancy()->initialized ? $this->tenantDetails() : null,
             'auth' => [
                 'user' => $user?->only(['id', 'name', 'email']),
                 'roles' => fn (): array => $user?->getRoleNames()->all() ?? [],
                 'permissions' => fn (): array => $this->permissionsFor($user),
             ],
         ];
+    }
+
+    /**
+     * @return array{id: string, name: string}
+     */
+    private function tenantDetails(): array
+    {
+        /** @var Tenant $tenant */
+        $tenant = tenant();
+
+        return ['id' => (string) $tenant->getTenantKey(), 'name' => (string) $tenant->getAttribute('name')];
     }
 
     /**

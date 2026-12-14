@@ -46,6 +46,7 @@ enum Permission: string
     case AttendanceClock = 'attendance.clock';
     case PayrollManage = 'payroll.manage';
     case AuditView = 'audit.view';
+    case SettingsManage = 'settings.manage';
 
     public function label(): string
     {
@@ -89,6 +90,7 @@ enum Permission: string
             self::AttendanceClock => 'Clock in and out on the time clock',
             self::PayrollManage => 'Run, finalize and pay payroll; view payslips',
             self::AuditView => 'View the audit log of changes and sign-ins',
+            self::SettingsManage => 'Edit company details and settings',
         };
     }
 
@@ -100,7 +102,7 @@ enum Permission: string
             self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
             self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',
             self::HrManage, self::AttendanceClock, self::PayrollManage => 'HR and payroll',
-            self::AuditView => 'Administration',
+            self::AuditView, self::SettingsManage => 'Administration',
             default => ucfirst(explode('.', $this->value)[0]),
         };
     }

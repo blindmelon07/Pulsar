@@ -1,3 +1,5 @@
+import type { Company } from '@/components/company';
+import { CompanyLogo } from '@/components/company';
 import { Link, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
@@ -75,7 +77,7 @@ export default function StatementShow({
     party: Party;
     statement: Statement;
     aging: Aging | null;
-    company: string;
+    company: Company;
 }) {
     const [from, setFrom] = useState(statement.from);
     const [to, setTo] = useState(statement.to);
@@ -161,7 +163,13 @@ export default function StatementShow({
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:border-0 print:p-0 print:shadow-none">
                 <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row">
                     <div>
-                        <p className="text-lg font-bold">{company}</p>
+                        <CompanyLogo company={company} className="mb-2" />
+                        <p className="text-lg font-bold">{company.name}</p>
+                        {company.address && (
+                            <p className="text-sm text-slate-500">
+                                {company.address}
+                            </p>
+                        )}
                         <p className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
                             Statement of account
                         </p>

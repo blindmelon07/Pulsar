@@ -13,6 +13,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            tenant: { id: string; name: string } | null;
             [key: string]: unknown;
         };
         flashDataType: {

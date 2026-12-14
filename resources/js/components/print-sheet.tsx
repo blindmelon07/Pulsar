@@ -1,3 +1,5 @@
+import type { Company } from '@/components/company';
+import { CompanyLogo } from '@/components/company';
 import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -8,7 +10,7 @@ export type PrintTrip = {
     warehouse: string;
     vehicle: string | null;
     driver: string | null;
-    company: string;
+    company: Company;
 };
 
 /**
@@ -31,11 +33,16 @@ export function PrintSheet({
             </style>
             <div className="mx-auto max-w-3xl bg-white p-8 text-sm text-black shadow print:max-w-none print:p-0 print:shadow-none">
                 <div className="mb-6 flex items-start justify-between border-b border-black pb-3">
-                    <div>
-                        <p className="text-lg font-bold">{trip.company}</p>
-                        <p className="text-base font-semibold uppercase">
-                            {title}
-                        </p>
+                    <div className="flex items-start gap-3">
+                        <CompanyLogo company={trip.company} />
+                        <div>
+                            <p className="text-lg font-bold">
+                                {trip.company.name}
+                            </p>
+                            <p className="text-base font-semibold uppercase">
+                                {title}
+                            </p>
+                        </div>
                     </div>
                     <div className="text-right">
                         <p className="font-semibold">Trip {trip.number}</p>

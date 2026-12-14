@@ -47,6 +47,7 @@ import {
     IdCard,
     UserCheck,
     History,
+    Settings,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -91,6 +92,7 @@ import { index as holidaysIndex } from '@/routes/holidays';
 import { index as leavesIndex } from '@/routes/leaves';
 import { index as payrollIndex } from '@/routes/payroll-runs';
 import { index as employeeLoansIndex } from '@/routes/employee-loans';
+import { edit as companySettingsEdit } from '@/routes/settings/company';
 import { index as taxCertificatesIndex } from '@/routes/tax-certificates';
 import { index as governmentRemittancesIndex } from '@/routes/government-remittances';
 import { show as timeClock } from '@/routes/time-clock';
@@ -427,6 +429,12 @@ const sections: NavSection[] = [
                 href: auditLogIndex.url(),
                 icon: History,
                 permission: 'audit.view',
+            },
+            {
+                label: 'Company settings',
+                href: companySettingsEdit.url(),
+                icon: Settings,
+                permission: 'settings.manage',
             },
         ],
     },

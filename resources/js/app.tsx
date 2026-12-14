@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/app-layout';
 const appName = import.meta.env.VITE_APP_NAME || 'Pulsar POS';
 
 /** Pages that render full-screen without the sidebar. */
-const standalonePages = ['auth/', 'pos/', 'print/', 'field/'];
+const standalonePages = ['auth/', 'central/', 'pos/', 'print/', 'field/'];
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

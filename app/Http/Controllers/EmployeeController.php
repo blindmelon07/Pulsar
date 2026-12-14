@@ -12,6 +12,7 @@ use App\Models\PayrollRun;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\CodeGenerator;
+use App\Services\CompanySettings;
 use App\Services\LeaveService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,7 +103,7 @@ class EmployeeController extends Controller
         $audit->record('certificate_issued', $employee, 'Certificate of employment issued'.($purpose ? " for {$purpose}" : ''));
 
         return Inertia::render('print/certificate-of-employment', [
-            'company' => config('pulsar.company'),
+            'company' => app(CompanySettings::class)->all(),
             'employee' => [
                 'name' => $employee->fullName(),
                 'last_name' => $employee->last_name,

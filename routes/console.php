@@ -9,4 +9,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('model:prune', ['--model' => [AuditLog::class]])->daily();
+Schedule::command('tenants:run model:prune', ['--option' => ['model='.AuditLog::class]])
+    ->daily()
+    ->description('Prune old audit log entries in every business database');

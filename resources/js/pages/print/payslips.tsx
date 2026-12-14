@@ -1,3 +1,5 @@
+import type { Company } from '@/components/company';
+import { CompanyLogo } from '@/components/company';
 import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import type { PayslipData } from '@/components/payroll/payslip-breakdown';
@@ -18,7 +20,7 @@ export default function PrintPayslips({
     run,
     payslips,
 }: {
-    company: string;
+    company: Company;
     run: {
         number: string;
         period: string;
@@ -41,7 +43,13 @@ export default function PrintPayslips({
                     >
                         <div className="mb-4 flex items-start justify-between border-b border-black pb-3 text-sm">
                             <div>
-                                <p className="text-base font-bold">{company}</p>
+                                <CompanyLogo
+                                    company={company}
+                                    className="mb-1 h-10"
+                                />
+                                <p className="text-base font-bold">
+                                    {company.name}
+                                </p>
                                 <p className="font-semibold uppercase">
                                     Payslip
                                 </p>

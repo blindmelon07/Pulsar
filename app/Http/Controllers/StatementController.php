@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Supplier;
+use App\Services\CompanySettings;
 use App\Services\StatementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class StatementController extends Controller
             ],
             'statement' => $this->statements->forCustomer($customer, $from, $to),
             'aging' => $this->statements->customerAging($customer, $to),
-            'company' => config('app.name'),
+            'company' => app(CompanySettings::class)->all(),
         ]);
     }
 
@@ -55,7 +56,7 @@ class StatementController extends Controller
             ],
             'statement' => $this->statements->forSupplier($supplier, $from, $to),
             'aging' => null,
-            'company' => config('app.name'),
+            'company' => app(CompanySettings::class)->all(),
         ]);
     }
 

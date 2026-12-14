@@ -10,7 +10,6 @@ use App\Models\CashRegister;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DeliveryRoute;
-use App\Models\ExpenseCategory;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Supplier;
@@ -41,23 +40,18 @@ class DemoDataSeeder extends Seeder
                 ->assignRole($role->value);
         }
 
-        $units = collect([
-            ['name' => 'Piece', 'abbreviation' => 'pc'],
-            ['name' => 'Box', 'abbreviation' => 'box'],
-            ['name' => 'Case', 'abbreviation' => 'cs'],
-            ['name' => 'Pack', 'abbreviation' => 'pack'],
-            ['name' => 'Kilogram', 'abbreviation' => 'kg'],
-        ])->mapWithKeys(fn (array $unit) => [$unit['abbreviation'] => Unit::query()->create($unit)]);
+        $this->call(StarterDataSeeder::class);
+
+        $units = Unit::query()->get()->keyBy('abbreviation');
 
         $categories = collect(['Beverages', 'Snacks', 'Canned Goods', 'Personal Care', 'Household'])
             ->map(fn (string $name) => Category::query()->create(['name' => $name]));
 
-        $main = Warehouse::factory()->create(['code' => 'WH-MAIN', 'name' => 'Main Warehouse', 'type' => WarehouseType::Main]);
+        $main = Warehouse::query()->where('code', 'WH-MAIN')->firstOrFail();
         $branch = Warehouse::factory()->create(['code' => 'WH-BR1', 'name' => 'Branch 1', 'type' => WarehouseType::Branch]);
         $vehicle = Vehicle::factory()->create(['plate_number' => 'NAB-1234', 'name' => 'L300 delivery van']);
         $van = Warehouse::factory()->van()->create(['code' => 'VAN-01', 'name' => 'Van 01', 'vehicle_id' => $vehicle->id]);
 
-        CashRegister::factory()->create(['code' => 'REG-01', 'name' => 'Counter 1', 'warehouse_id' => $main->id]);
         CashRegister::factory()->create(['code' => 'REG-02', 'name' => 'Counter 2', 'warehouse_id' => $main->id]);
         CashRegister::factory()->create(['code' => 'REG-BR1', 'name' => 'Branch 1 Counter', 'warehouse_id' => $branch->id]);
 
@@ -105,13 +99,5 @@ class DemoDataSeeder extends Seeder
         $planner->setStops($route, array_values($customers->take(8)->map(fn (Customer $customer): int => $customer->id)->all()));
         $planner->optimize($route);
         Supplier::factory(8)->create();
-
-        foreach ([
-            'Rent' => 'Operating', 'Electricity' => 'Utilities', 'Water' => 'Utilities', 'Internet and phone' => 'Utilities',
-            'Fuel' => 'Selling and delivery', 'Delivery van maintenance' => 'Selling and delivery', 'Office supplies' => 'Administrative',
-            'Salaries' => 'Salaries and benefits', 'Business permits' => 'Taxes and licenses', 'Meals and snacks' => 'Miscellaneous',
-        ] as $name => $group) {
-            ExpenseCategory::query()->create(['name' => $name, 'report_group' => $group]);
-        }
     }
 }

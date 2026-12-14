@@ -14,6 +14,7 @@ use App\Models\TripStop;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Warehouse;
+use App\Services\CompanySettings;
 use App\Services\TripService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -306,7 +307,7 @@ class TripController extends Controller
             'warehouse' => $trip->warehouse->name,
             'vehicle' => $trip->vehicle?->plate_number,
             'driver' => $trip->driver?->user->name,
-            'company' => config('app.name'),
+            'company' => app(CompanySettings::class)->all(),
         ];
     }
 

@@ -1,16 +1,8 @@
+import type { Company } from '@/components/company';
+import { CompanyLogo } from '@/components/company';
 import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { formatMoney } from '@/lib/format';
-
-type Company = {
-    name: string;
-    tin: string | null;
-    address: string | null;
-    phone: string | null;
-    email: string | null;
-    signatory_name: string | null;
-    signatory_title: string | null;
-};
 
 type Employee = {
     name: string;
@@ -75,6 +67,10 @@ export default function PrintCertificateOfEmployment({
             </style>
             <div className="mx-auto flex min-h-[1000px] max-w-3xl flex-col bg-white p-14 text-black shadow print:min-h-0 print:max-w-none print:p-0 print:shadow-none">
                 <header className="border-b-2 border-black pb-3 text-center">
+                    <CompanyLogo
+                        company={company}
+                        className="mx-auto mb-2 h-16"
+                    />
                     <p className="text-xl font-bold uppercase">
                         {company.name}
                     </p>

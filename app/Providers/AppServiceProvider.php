@@ -35,11 +35,13 @@ use App\Models\RegisterSession;
 use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\SaleReturn;
+use App\Models\Setting;
 use App\Models\StockCount;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use App\Models\SupplierProductPrice;
+use App\Models\Tenant;
 use App\Models\Territory;
 use App\Models\Trip;
 use App\Models\Unit;
@@ -55,6 +57,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\LazyLoadingViolationException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -107,6 +110,11 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         Model::shouldBeStrict(! app()->isProduction());
+        Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+            if (! $model instanceof Tenant) {
+                throw new LazyLoadingViolationException($model, $relation);
+            }
+        });
 
         Relation::enforceMorphMap([
             'user' => User::class,
@@ -154,6 +162,7 @@ class AppServiceProvider extends ServiceProvider
             'employee_loan' => EmployeeLoan::class,
             'employee_loan_payment' => EmployeeLoanPayment::class,
             'government_remittance' => GovernmentRemittance::class,
+            'setting' => Setting::class,
             'role' => SpatieRole::class,
         ]);
 

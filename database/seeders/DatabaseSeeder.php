@@ -12,10 +12,17 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Seed a business database (run it with `php artisan tenants:seed`). The central database holds only
+     * tenants and domains, so there is nothing to seed there.
      */
     public function run(): void
     {
+        if (! tenancy()->initialized) {
+            $this->command?->warn('Nothing to seed in the central database. Use: php artisan tenants:seed --tenants=<id>');
+
+            return;
+        }
+
         $this->call(RolesAndPermissionsSeeder::class);
 
         $admin = User::query()->firstOrCreate(

@@ -14,6 +14,7 @@ use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Models\User;
 use App\Models\VoidRequest;
+use App\Services\CompanySettings;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -192,7 +193,7 @@ class SaleController extends Controller
                 'amount' => $payment->amount,
                 'reference' => $payment->reference,
             ]),
-            'company' => config('app.name'),
+            'company' => app(CompanySettings::class)->all(),
         ]);
     }
 
