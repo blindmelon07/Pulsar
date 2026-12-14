@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { Banknote, Plus } from 'lucide-react';
+import { Banknote, Gift, Plus } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -17,9 +17,17 @@ import { formatMoney } from '@/lib/format';
 import { show, store } from '@/routes/payroll-runs';
 import type { Option, Paginated } from '@/types';
 
+type Suggested = {
+    period_start: string;
+    period_end: string;
+    year: number;
+    thirteenth_month_pay_date: string;
+};
+
 type RunRow = {
     id: number;
     number: string;
+    kind: string;
     frequency: string;
     period: string;
     pay_date: string;
@@ -38,7 +46,7 @@ function NewRunDialog({
     onClose,
 }: {
     frequencies: Option[];
-    suggested: { period_start: string; period_end: string };
+    suggested: Suggested;
     open: boolean;
     onClose: () => void;
 }) {
@@ -125,6 +133,85 @@ function NewRunDialog({
     );
 }
 
+function ThirteenthMonthDialog({
+    suggested,
+    open,
+    onClose,
+}: {
+    suggested: Suggested;
+    open: boolean;
+    onClose: () => void;
+}) {
+    const { data, setData, post, processing, errors } = useForm({
+        kind: 'thirteenth_month',
+        year: String(suggested.year),
+        pay_date: suggested.thirteenth_month_pay_date,
+        notes: '',
+    });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        post(store.url());
+    }
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title="13th month pay"
+            description="One twelfth of the basic pay each employee earned in the year (less absences, late and undertime) from finalized and paid payrolls, minus any 13th month pay already given that year. No SSS, PhilHealth or Pag-IBIG; tax only on the part above the yearly exemption."
+        >
+            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+                <Field label="Year" error={errors.year} required>
+                    <Input
+                        type="number"
+                        min={2000}
+                        max={2100}
+                        value={data.year}
+                        onChange={(e) => setData('year', e.target.value)}
+                    />
+                </Field>
+                <Field
+                    label="Pay date"
+                    error={errors.pay_date}
+                    required
+                    hint="Due on or before December 24"
+                >
+                    <Input
+                        type="date"
+                        value={data.pay_date}
+                        onChange={(e) => setData('pay_date', e.target.value)}
+                    />
+                </Field>
+                <p className="text-xs text-slate-500 sm:col-span-2">
+                    Payrolls not finalized yet (for example the second half of
+                    December) are left out. Run another 13th month payroll after
+                    finalizing them and it pays only the difference.
+                </p>
+                <Field
+                    label="Notes"
+                    error={errors.notes}
+                    className="sm:col-span-2"
+                >
+                    <Textarea
+                        rows={2}
+                        value={data.notes}
+                        onChange={(e) => setData('notes', e.target.value)}
+                    />
+                </Field>
+                <div className="flex justify-end gap-2 sm:col-span-2">
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={processing}>
+                        Compute 13th month
+                    </Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
+
 export default function PayrollIndex({
     runs,
     frequencies,
@@ -132,9 +219,10 @@ export default function PayrollIndex({
 }: {
     runs: Paginated<RunRow>;
     frequencies: Option[];
-    suggested: { period_start: string; period_end: string };
+    suggested: Suggested;
 }) {
     const [open, setOpen] = useState(false);
+    const [thirteenthOpen, setThirteenthOpen] = useState(false);
 
     return (
         <>
@@ -142,10 +230,19 @@ export default function PayrollIndex({
                 title="Payroll"
                 description="Each run covers one pay period. Draft → finalized → paid; paying posts the gross payroll as an expense."
                 actions={
-                    <Button onClick={() => setOpen(true)}>
-                        <Plus />
-                        New payroll
-                    </Button>
+                    <>
+                        <Button
+                            variant="outline"
+                            onClick={() => setThirteenthOpen(true)}
+                        >
+                            <Gift />
+                            13th month pay
+                        </Button>
+                        <Button onClick={() => setOpen(true)}>
+                            <Plus />
+                            New payroll
+                        </Button>
+                    </>
                 }
             />
             <Card>
@@ -219,6 +316,11 @@ export default function PayrollIndex({
                 suggested={suggested}
                 open={open}
                 onClose={() => setOpen(false)}
+            />
+            <ThirteenthMonthDialog
+                suggested={suggested}
+                open={thirteenthOpen}
+                onClose={() => setThirteenthOpen(false)}
             />
         </>
     );

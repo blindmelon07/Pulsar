@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ChequeStatus;
+use App\Enums\GovernmentAgency;
 use App\Enums\LeaveStatus;
 use App\Enums\PayrollStatus;
 use App\Enums\Permission;
@@ -14,6 +15,7 @@ use App\Enums\VoidRequestStatus;
 use App\Models\AttendanceRecord;
 use App\Models\Cheque;
 use App\Models\Employee;
+use App\Models\GovernmentRemittance;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\PayrollRun;
@@ -40,7 +42,10 @@ class DashboardAlerts
 {
     private const TONE_ORDER = ['red' => 0, 'amber' => 1, 'blue' => 2];
 
-    public function __construct(private FleetMaintenanceService $fleet) {}
+    public function __construct(
+        private FleetMaintenanceService $fleet,
+        private GovernmentRemittanceService $remittances,
+    ) {}
 
     /**
      * @return list<Alert>
@@ -93,6 +98,7 @@ class DashboardAlerts
                     PayrollRun::query()->where('status', PayrollStatus::Finalized)->whereDate('pay_date', '<=', $today)->count(), 'payroll-runs.index'),
                 $this->count('payroll_draft', 'amber', 'Draft payrolls due within 3 days',
                     PayrollRun::query()->where('status', PayrollStatus::Draft)->whereDate('pay_date', '<=', $now->addDays(3)->toDateString())->count(), 'payroll-runs.index'),
+                ...$this->remittanceAlerts($now),
             ],
         ];
 
@@ -208,6 +214,60 @@ class DashboardAlerts
     private function count(string $key, string $tone, string $title, int $count, string $route, string $detail = ''): array
     {
         return ['key' => $key, 'tone' => $tone, 'title' => $title, 'detail' => $detail, 'count' => $count, 'href' => route($route, absolute: false)];
+    }
+
+    /**
+     * Government remittances for the last three months that have something to remit but are not recorded yet:
+     * red once past their due date, amber within the warning window.
+     *
+     * @return list<Alert|null>
+     */
+    private function remittanceAlerts(CarbonImmutable $now): array
+    {
+        $today = $now->startOfDay();
+        $warnUntil = $today->addDays((int) config('pulsar.remittances.warn_days'));
+        $found = ['overdue' => [], 'due_soon' => []];
+
+        for ($monthsAgo = 3; $monthsAgo >= 1; $monthsAgo--) {
+            $month = $now->startOfMonth()->subMonthsNoOverflow($monthsAgo);
+            $totals = $this->remittances->report($month)['agencies'];
+            $recorded = GovernmentRemittance::query()->whereDate('month', $month->toDateString())->get()
+                ->map(fn (GovernmentRemittance $remittance): string => $remittance->agency->value)
+                ->all();
+
+            foreach (GovernmentAgency::cases() as $agency) {
+                if ($totals[$agency->value]['total'] === 0 || in_array($agency->value, $recorded, true)) {
+                    continue;
+                }
+
+                $due = $this->remittances->dueDate($month, $agency);
+                $bucket = $due->lt($today) ? 'overdue' : ($due->lte($warnUntil) ? 'due_soon' : null);
+
+                if ($bucket !== null) {
+                    $found[$bucket][] = ['month' => $month, 'text' => "{$agency->shortLabel()} {$month->format('M Y')} (due {$due->format('M j')})"];
+                }
+            }
+        }
+
+        $alert = function (string $key, string $tone, string $title, array $items): ?array {
+            if ($items === []) {
+                return null;
+            }
+
+            return [
+                'key' => $key,
+                'tone' => $tone,
+                'title' => $title,
+                'detail' => implode(', ', array_column($items, 'text')),
+                'count' => count($items),
+                'href' => route('government-remittances.index', ['month' => $items[0]['month']->format('Y-m')], absolute: false),
+            ];
+        };
+
+        return [
+            $alert('remittances_overdue', 'red', 'Government remittances past due', $found['overdue']),
+            $alert('remittances_due_soon', 'amber', 'Government remittances due soon', $found['due_soon']),
+        ];
     }
 
     private function peso(int $cents): string

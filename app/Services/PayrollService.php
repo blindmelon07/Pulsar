@@ -8,6 +8,8 @@ use App\Enums\LeaveType;
 use App\Enums\LoanStatus;
 use App\Enums\PayBasis;
 use App\Enums\PaymentMethod;
+use App\Enums\PayrollFrequency;
+use App\Enums\PayrollKind;
 use App\Enums\PayrollStatus;
 use App\Enums\PayslipAdjustmentKind;
 use App\Models\AttendanceRecord;
@@ -50,6 +52,7 @@ class PayrollService
         private PayrollContributions $contributions,
         private AgentPerformance $agents,
         private ExpenseService $expenses,
+        private ThirteenthMonthPay $thirteenthMonth,
     ) {}
 
     /**
@@ -62,6 +65,7 @@ class PayrollService
         }
 
         $overlapping = PayrollRun::query()
+            ->where('kind', PayrollKind::Regular)
             ->whereDate('period_start', '<=', $data['period_end'])
             ->whereDate('period_end', '>=', $data['period_start'])
             ->first();
@@ -73,7 +77,45 @@ class PayrollService
         return DB::transaction(function () use ($data, $user): PayrollRun {
             $run = PayrollRun::query()->create([
                 ...$data,
+                'kind' => PayrollKind::Regular,
                 'number' => $this->numbers->next('payroll_run'),
+                'status' => PayrollStatus::Draft,
+                'user_id' => $user->id,
+            ]);
+
+            $this->generate($run);
+
+            return $run;
+        });
+    }
+
+    /**
+     * Start a 13th month run for a calendar year. Only one draft 13th month run per year at a time, so two drafts
+     * cannot both pay the same twelfth.
+     *
+     * @param  array{year: int, pay_date: string, notes: string|null}  $data
+     */
+    public function createThirteenthMonth(array $data, User $user): PayrollRun
+    {
+        $draft = PayrollRun::query()
+            ->where('kind', PayrollKind::ThirteenthMonth)
+            ->where('status', PayrollStatus::Draft)
+            ->whereDate('period_start', "{$data['year']}-01-01")
+            ->first();
+
+        if ($draft !== null) {
+            throw ValidationException::withMessages(['year' => "Draft {$draft->number} is already computing the {$data['year']} 13th month pay."]);
+        }
+
+        return DB::transaction(function () use ($data, $user): PayrollRun {
+            $run = PayrollRun::query()->create([
+                'number' => $this->numbers->next('payroll_run'),
+                'kind' => PayrollKind::ThirteenthMonth,
+                'frequency' => PayrollFrequency::Monthly,
+                'period_start' => "{$data['year']}-01-01",
+                'period_end' => "{$data['year']}-12-31",
+                'pay_date' => $data['pay_date'],
+                'notes' => $data['notes'],
                 'status' => PayrollStatus::Draft,
                 'user_id' => $user->id,
             ]);
@@ -90,6 +132,12 @@ class PayrollService
     public function generate(PayrollRun $run): void
     {
         $this->ensureStatus($run, PayrollStatus::Draft);
+
+        if ($run->isThirteenthMonth()) {
+            $this->generateThirteenthMonth($run);
+
+            return;
+        }
 
         DB::transaction(function () use ($run): void {
             $employees = Employee::query()
@@ -198,12 +246,39 @@ class PayrollService
         $run->delete();
     }
 
+    /**
+     * One payslip per employee who earned basic pay in the run's year (separated employees included).
+     */
+    private function generateThirteenthMonth(PayrollRun $run): void
+    {
+        DB::transaction(function () use ($run): void {
+            $basis = $this->thirteenthMonth->basis($run)->filter(fn (array $basis): bool => $basis['basic'] > 0);
+            $employees = Employee::query()->whereKey($basis->keys())->get();
+
+            $run->payslips()->whereNotIn('employee_id', $employees->pluck('id'))->delete();
+            $existing = $run->payslips()->with('adjustments')->get()->keyBy('employee_id');
+
+            foreach ($employees as $employee) {
+                $payslip = $existing->get($employee->id);
+                $adjustments = $payslip !== null ? $payslip->adjustments : collect();
+                $this->savePayslip($run, $employee, $this->thirteenthMonth->compute($employee, $basis->get($employee->id), $adjustments), $payslip);
+            }
+
+            $this->updateTotals($run);
+        });
+    }
+
     private function recalculate(Payslip $payslip): void
     {
         $run = $payslip->payrollRun;
         $employee = $payslip->employee()->with('agent')->firstOrFail();
+        $adjustments = $payslip->adjustments()->get();
 
-        $this->savePayslip($run, $employee, $this->compute($run, $employee, $this->context($run, [$employee->id]), $payslip->adjustments()->get()), $payslip);
+        $attributes = $run->isThirteenthMonth()
+            ? $this->thirteenthMonth->compute($employee, $this->thirteenthMonth->basis($run)->get($employee->id, ['basic' => 0, 'taxable' => 0, 'paid_before' => 0]), $adjustments)
+            : $this->compute($run, $employee, $this->context($run, [$employee->id]), $adjustments);
+
+        $this->savePayslip($run, $employee, $attributes, $payslip);
         $payslip->refresh();
         $this->updateTotals($run);
     }
@@ -211,6 +286,7 @@ class PayrollService
     /**
      * Save a computed payslip and plan its loan deductions: each active loan that has started by the end of the
      * period takes its per-period deduction, capped at its balance and at what is left of the net pay.
+     * 13th month runs deduct no loans.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -221,7 +297,7 @@ class PayrollService
         $remaining = Money::toCents($attributes['net_pay']);
         $planned = [];
 
-        $loans = EmployeeLoan::query()
+        $loans = $run->isThirteenthMonth() ? collect() : EmployeeLoan::query()
             ->where('employee_id', $employee->id)
             ->where('status', LoanStatus::Active)
             ->whereDate('starts_on', '<=', $run->period_end->toDateString())

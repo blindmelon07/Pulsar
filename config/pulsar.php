@@ -166,6 +166,24 @@ return [
             [2000000, 402500, 30],
             [8000000, 2202500, 35],
         ],
+
+        // 13th month pay and other benefits are tax-free up to this amount a year (pesos); only the excess is taxed.
+        'thirteenth_month_tax_exempt' => 90000,
+    ],
+
+    /*
+    | Government remittance due dates, as the day of the month after the covered month ('last' = last day).
+    | They depend on the employer's registration, so check them against your own SSS, PhilHealth, Pag-IBIG
+    | and BIR schedules. The dashboard warns this many days before a due date.
+    */
+    'remittances' => [
+        'due_days' => [
+            'sss' => 'last',
+            'philhealth' => 'last',
+            'pagibig' => 15,
+            'bir' => 10,
+        ],
+        'warn_days' => 7,
     ],
 
 ];

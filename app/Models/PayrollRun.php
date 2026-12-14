@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PayrollFrequency;
+use App\Enums\PayrollKind;
 use App\Enums\PayrollStatus;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $number
+ * @property PayrollKind $kind
  * @property PayrollFrequency $frequency
  * @property Carbon $period_start
  * @property Carbon $period_end
@@ -33,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['number', 'frequency', 'period_start', 'period_end', 'pay_date', 'status', 'gross_total', 'deductions_total', 'net_total', 'notes', 'expense_id', 'user_id', 'finalized_at', 'paid_at'])]
+#[Fillable(['number', 'kind', 'frequency', 'period_start', 'period_end', 'pay_date', 'status', 'gross_total', 'deductions_total', 'net_total', 'notes', 'expense_id', 'user_id', 'finalized_at', 'paid_at'])]
 class PayrollRun extends Model
 {
     use Auditable;
@@ -46,6 +48,7 @@ class PayrollRun extends Model
     protected function casts(): array
     {
         return [
+            'kind' => PayrollKind::class,
             'frequency' => PayrollFrequency::class,
             'period_start' => 'date',
             'period_end' => 'date',
@@ -64,8 +67,17 @@ class PayrollRun extends Model
         return $this->status === PayrollStatus::Draft;
     }
 
+    public function isThirteenthMonth(): bool
+    {
+        return $this->kind === PayrollKind::ThirteenthMonth;
+    }
+
     public function periodLabel(): string
     {
+        if ($this->isThirteenthMonth()) {
+            return '13th month '.$this->period_start->year;
+        }
+
         return $this->period_start->format('M j').' – '.$this->period_end->format('M j, Y');
     }
 

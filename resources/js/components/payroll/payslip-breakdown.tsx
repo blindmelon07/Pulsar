@@ -18,6 +18,10 @@ export type PayslipAdjustment = {
 
 export type PayslipData = {
     id: number;
+    is_thirteenth_month: boolean;
+    year: number;
+    year_basic_pay: string | null;
+    thirteenth_month_paid_before: string | null;
     employee: { code: string; name: string; position: string | null };
     pay_basis: string;
     pay_basis_label: string;
@@ -102,29 +106,46 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
 
     return (
         <div className="grid gap-4 text-sm">
-            <p className="text-xs opacity-70">
-                {payslip.pay_basis_label} {formatMoney(payslip.rate)} · daily{' '}
-                {formatMoney(payslip.daily_rate)} · worked{' '}
-                {days(payslip.days_worked)} d · paid leave{' '}
-                {days(payslip.paid_leave_days)} d · absent{' '}
-                {days(payslip.absent_days)} d
-                {Number(payslip.holiday_days) > 0 &&
-                    ` · unworked holidays ${days(payslip.holiday_days)} d`}
-                {Number(payslip.rest_days_worked) > 0 &&
-                    ` · rest days worked ${days(payslip.rest_days_worked)}`}
-                {payslip.late_minutes > 0 &&
-                    ` · late ${payslip.late_minutes} min`}
-                {payslip.undertime_minutes > 0 &&
-                    ` · undertime ${payslip.undertime_minutes} min`}
-                {payslip.overtime_minutes > 0 &&
-                    ` · OT ${payslip.overtime_minutes} min`}
-            </p>
+            {payslip.is_thirteenth_month ? (
+                <p className="text-xs opacity-70">
+                    Basic pay earned in {payslip.year}:{' '}
+                    {formatMoney(payslip.year_basic_pay)} ÷ 12
+                    {Number(payslip.thirteenth_month_paid_before) > 0 &&
+                        `, less ${formatMoney(payslip.thirteenth_month_paid_before)} already given`}
+                </p>
+            ) : (
+                <p className="text-xs opacity-70">
+                    {payslip.pay_basis_label} {formatMoney(payslip.rate)} ·
+                    daily {formatMoney(payslip.daily_rate)} · worked{' '}
+                    {days(payslip.days_worked)} d · paid leave{' '}
+                    {days(payslip.paid_leave_days)} d · absent{' '}
+                    {days(payslip.absent_days)} d
+                    {Number(payslip.holiday_days) > 0 &&
+                        ` · unworked holidays ${days(payslip.holiday_days)} d`}
+                    {Number(payslip.rest_days_worked) > 0 &&
+                        ` · rest days worked ${days(payslip.rest_days_worked)}`}
+                    {payslip.late_minutes > 0 &&
+                        ` · late ${payslip.late_minutes} min`}
+                    {payslip.undertime_minutes > 0 &&
+                        ` · undertime ${payslip.undertime_minutes} min`}
+                    {payslip.overtime_minutes > 0 &&
+                        ` · OT ${payslip.overtime_minutes} min`}
+                </p>
+            )}
             <div className="grid gap-6 sm:grid-cols-2">
                 <div>
                     <p className="mb-1 text-xs font-semibold tracking-wide uppercase opacity-70">
                         Earnings
                     </p>
-                    <Line label="Basic pay" value={payslip.basic_pay} always />
+                    <Line
+                        label={
+                            payslip.is_thirteenth_month
+                                ? '13th month pay'
+                                : 'Basic pay'
+                        }
+                        value={payslip.basic_pay}
+                        always
+                    />
                     <Line label="Overtime" value={payslip.overtime_pay} />
                     <Line label="Holiday pay" value={payslip.holiday_pay} />
                     <Line label="Rest day pay" value={payslip.rest_day_pay} />
@@ -157,13 +178,21 @@ export function PayslipBreakdown({ payslip }: { payslip: PayslipData }) {
                     <p className="mb-1 text-xs font-semibold tracking-wide uppercase opacity-70">
                         Deductions
                     </p>
-                    <Line label="SSS" value={payslip.sss} always />
+                    <Line
+                        label="SSS"
+                        value={payslip.sss}
+                        always={!payslip.is_thirteenth_month}
+                    />
                     <Line
                         label="PhilHealth"
                         value={payslip.philhealth}
-                        always
+                        always={!payslip.is_thirteenth_month}
                     />
-                    <Line label="Pag-IBIG" value={payslip.pagibig} always />
+                    <Line
+                        label="Pag-IBIG"
+                        value={payslip.pagibig}
+                        always={!payslip.is_thirteenth_month}
+                    />
                     <Line
                         label="Withholding tax"
                         value={payslip.withholding_tax}

@@ -42,6 +42,7 @@ import type { Option } from '@/types';
 type Run = {
     id: number;
     number: string;
+    kind: string;
     frequency: string;
     period: string;
     period_start: string;
@@ -418,6 +419,7 @@ export default function PayrollShow({
 }) {
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [paying, setPaying] = useState(false);
+    const isThirteenthMonth = run.kind === 'thirteenth_month';
     const selected =
         payslips.find((payslip) => payslip.id === selectedId) ?? null;
 
@@ -536,8 +538,14 @@ export default function PayrollShow({
                         <THead>
                             <tr>
                                 <TH>Employee</TH>
-                                <TH className="text-right">Days</TH>
-                                <TH className="text-right">Basic</TH>
+                                <TH className="text-right">
+                                    {isThirteenthMonth
+                                        ? 'Basic earned'
+                                        : 'Days'}
+                                </TH>
+                                <TH className="text-right">
+                                    {isThirteenthMonth ? '13th month' : 'Basic'}
+                                </TH>
                                 <TH className="text-right">Other pay</TH>
                                 <TH className="text-right">Gross</TH>
                                 <TH className="text-right">SSS/PH/HDMF</TH>
@@ -563,13 +571,24 @@ export default function PayrollShow({
                                         </p>
                                     </TD>
                                     <TD className="text-right tabular-nums">
-                                        {Number(payslip.days_worked) +
-                                            Number(payslip.paid_leave_days)}
-                                        {Number(payslip.absent_days) > 0 && (
-                                            <p className="text-xs text-red-600">
-                                                {Number(payslip.absent_days)}{' '}
-                                                absent
-                                            </p>
+                                        {isThirteenthMonth ? (
+                                            formatMoney(payslip.year_basic_pay)
+                                        ) : (
+                                            <>
+                                                {Number(payslip.days_worked) +
+                                                    Number(
+                                                        payslip.paid_leave_days,
+                                                    )}
+                                                {Number(payslip.absent_days) >
+                                                    0 && (
+                                                    <p className="text-xs text-red-600">
+                                                        {Number(
+                                                            payslip.absent_days,
+                                                        )}{' '}
+                                                        absent
+                                                    </p>
+                                                )}
+                                            </>
                                         )}
                                     </TD>
                                     <TD className="text-right tabular-nums">

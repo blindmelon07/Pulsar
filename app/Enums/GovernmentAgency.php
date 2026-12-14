@@ -22,4 +22,12 @@ enum GovernmentAgency: string
             self::Bir => 'BIR withholding tax (1601-C)',
         };
     }
+
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Bir => 'BIR 1601-C',
+            default => $this->label(),
+        };
+    }
 }

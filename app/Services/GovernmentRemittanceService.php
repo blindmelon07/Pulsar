@@ -116,6 +116,18 @@ class GovernmentRemittanceService
     }
 
     /**
+     * When a month's remittance to an agency is due, from config('pulsar.remittances.due_days'): a day of the
+     * following month, or its last day.
+     */
+    public function dueDate(CarbonImmutable $month, GovernmentAgency $agency): CarbonImmutable
+    {
+        $next = $month->startOfMonth()->addMonthNoOverflow();
+        $day = config("pulsar.remittances.due_days.{$agency->value}", 'last');
+
+        return $day === 'last' ? $next->endOfMonth()->startOfDay() : $next->setDay(min((int) $day, $next->daysInMonth));
+    }
+
+    /**
      * Record that a month's remittance to one agency was paid, using the amounts in the report.
      *
      * @param  RecordData  $data

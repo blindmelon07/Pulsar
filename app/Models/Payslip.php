@@ -50,6 +50,8 @@ use Illuminate\Support\Carbon;
  * @property string $sss_ec
  * @property string $philhealth_employer
  * @property string $pagibig_employer
+ * @property string|null $year_basic_pay 13th month runs: basic pay earned in the year
+ * @property string|null $thirteenth_month_paid_before 13th month runs: 13th month pay already given that year
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -58,6 +60,7 @@ use Illuminate\Support\Carbon;
     'rest_days_worked', 'late_minutes', 'undertime_minutes', 'overtime_minutes', 'basic_pay', 'overtime_pay', 'holiday_pay', 'rest_day_pay',
     'commission', 'other_earnings', 'absence_deduction', 'tardiness_deduction', 'gross_pay', 'sss', 'philhealth', 'pagibig',
     'withholding_tax', 'other_deductions', 'loan_deductions', 'net_pay', 'sss_employer', 'sss_ec', 'philhealth_employer', 'pagibig_employer',
+    'year_basic_pay', 'thirteenth_month_paid_before',
 ])]
 class Payslip extends Model
 {
@@ -93,7 +96,7 @@ class Payslip extends Model
             'late_minutes' => 'integer',
             'undertime_minutes' => 'integer',
             'overtime_minutes' => 'integer',
-            ...array_fill_keys([...self::MONEY, ...self::EMPLOYER], 'decimal:2'),
+            ...array_fill_keys([...self::MONEY, ...self::EMPLOYER, 'year_basic_pay', 'thirteenth_month_paid_before'], 'decimal:2'),
         ];
     }
 
