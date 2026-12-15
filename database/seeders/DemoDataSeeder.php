@@ -21,9 +21,13 @@ use App\Models\Warehouse;
 use App\Services\RoutePlanner;
 use App\Services\StockLedger;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
- * Sample catalog, parties, warehouses and opening stock for local development.
+ * Sample catalog, parties, warehouses, opening stock and staff logins. Runs locally after DatabaseSeeder, or on a
+ * live business with `php artisan tenants:seed --tenants=<id> --class=DemoDataSeeder --force`: it uses the
+ * business's first admin, adds starter data only if missing, and refuses a business that already has products.
+ * Outside local development the demo staff logins get one random password, printed once.
  */
 class DemoDataSeeder extends Seeder
 {
@@ -32,15 +36,24 @@ class DemoDataSeeder extends Seeder
      */
     public function run(StockLedger $ledger, RoutePlanner $planner): void
     {
-        $admin = User::query()->where('email', 'admin@pulsar.test')->firstOrFail();
+        if (Product::query()->exists()) {
+            $this->command?->warn('This business already has products, so no demo data was added.');
+
+            return;
+        }
+
+        $admin = User::role(Role::Admin->value)->orderBy('id')->firstOrFail();
+        $staffPassword = app()->isLocal() ? 'password' : Str::password(16, symbols: false);
 
         foreach ([Role::Manager, Role::Cashier, Role::Warehouse, Role::Agent] as $role) {
             User::factory()
-                ->create(['name' => ucfirst($role->value).' User', 'email' => "{$role->value}@pulsar.test"])
+                ->create(['name' => ucfirst($role->value).' User', 'email' => "{$role->value}@pulsar.test", 'password' => $staffPassword])
                 ->assignRole($role->value);
         }
 
-        $this->call(StarterDataSeeder::class);
+        if (! Unit::query()->exists()) {
+            $this->call(StarterDataSeeder::class);
+        }
 
         $units = Unit::query()->get()->keyBy('abbreviation');
 
@@ -92,12 +105,14 @@ class DemoDataSeeder extends Seeder
             'territory_id' => $territory->id, 'van_warehouse_id' => $van->id, 'commission_rate' => 2.5,
         ]);
 
-        $driverUser = User::factory()->create(['name' => 'Driver User', 'email' => 'driver@pulsar.test'])->assignRole(Role::Agent->value);
+        $driverUser = User::factory()->create(['name' => 'Driver User', 'email' => 'driver@pulsar.test', 'password' => $staffPassword])->assignRole(Role::Agent->value);
         Agent::factory()->driver()->create(['user_id' => $driverUser->id, 'code' => 'DR-001', 'territory_id' => $territory->id]);
 
         $route = DeliveryRoute::factory()->create(['code' => 'RT-01', 'name' => 'Metro North loop', 'territory_id' => $territory->id, 'visit_days' => [1, 4]]);
         $planner->setStops($route, array_values($customers->take(8)->map(fn (Customer $customer): int => $customer->id)->all()));
         $planner->optimize($route);
         Supplier::factory(8)->create();
+
+        $this->command?->info("Demo staff logins (manager, cashier, warehouse, agent, driver @pulsar.test) use the password: {$staffPassword}");
     }
 }
