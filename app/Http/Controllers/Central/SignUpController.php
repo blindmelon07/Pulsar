@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Central;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Central\SignUpRequest;
 use App\Mail\ConfirmSignUp;
+use App\Mail\NewSignUpRequest;
 use App\Models\PendingSignUp;
+use App\Models\SuperAdmin;
 use App\Models\Tenant;
 use App\Services\TenantProvisioner;
 use Illuminate\Http\RedirectResponse;
@@ -77,13 +79,15 @@ class SignUpController extends Controller
     }
 
     /**
-     * Opened from the confirmation email: create the business, then send the owner to its sign-in page.
+     * Opened from the confirmation email: create the business, then send the owner to its sign-in page. In manual
+     * database mode (shared hosting) the request is only marked confirmed and waits for a super admin to create
+     * its database and approve it.
      */
     public function confirm(Request $request, string $token, TenantProvisioner $provisioner): HttpResponse
     {
         $pendingSignUp = PendingSignUp::query()
             ->where('token_hash', PendingSignUp::hashToken($token))
-            ->where('expires_at', '>', now())
+            ->holdingAddress()
             ->first();
 
         if ($pendingSignUp === null) {
@@ -99,6 +103,13 @@ class SignUpController extends Controller
             return $this->statusPage($request, 'taken');
         }
 
+        if (config('pulsar.tenant_databases') === 'manual') {
+            $this->awaitApproval($pendingSignUp);
+
+            return Inertia::render('central/sign-up-status', ['status' => 'awaiting', 'email' => $pendingSignUp->email])
+                ->toResponse($request);
+        }
+
         $tenant = $provisioner->provision([
             'company_name' => $pendingSignUp->company_name,
             'subdomain' => $pendingSignUp->subdomain,
@@ -109,6 +120,30 @@ class SignUpController extends Controller
         $pendingSignUp->delete();
 
         return redirect()->away($this->loginUrl($request, $tenant, $pendingSignUp->email));
+    }
+
+    /**
+     * Mark the request confirmed (once) and tell the super admins it needs a database.
+     */
+    private function awaitApproval(PendingSignUp $pendingSignUp): void
+    {
+        if ($pendingSignUp->confirmed_at !== null) {
+            return;
+        }
+
+        $pendingSignUp->update(['confirmed_at' => now()]);
+
+        $superAdminEmails = SuperAdmin::query()->pluck('email');
+
+        if ($superAdminEmails->isEmpty()) {
+            return;
+        }
+
+        try {
+            Mail::to($superAdminEmails->all())->send(new NewSignUpRequest($pendingSignUp, route('admin.sign-up-requests.index')));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

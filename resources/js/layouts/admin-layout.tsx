@@ -3,6 +3,7 @@ import { LogOut, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Toaster } from '@/components/toaster';
 import { logout, security } from '@/routes/admin';
+import { index as signUpRequestsIndex } from '@/routes/admin/sign-up-requests';
 import { index as tenantsIndex } from '@/routes/admin/tenants';
 
 /**
@@ -34,6 +35,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                             className="rounded-md px-3 py-1.5 hover:bg-sidebar-hover hover:text-white"
                         >
                             Businesses
+                        </Link>
+                        <Link
+                            href={signUpRequestsIndex.url()}
+                            className="rounded-md px-3 py-1.5 hover:bg-sidebar-hover hover:text-white"
+                        >
+                            Sign-up requests
                         </Link>
                     </nav>
                     <span className="hidden text-sm text-slate-400 sm:inline">

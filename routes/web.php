@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\LoginController as AdminLoginController;
 use App\Http\Controllers\Admin\SecurityController as AdminSecurityController;
+use App\Http\Controllers\Admin\SignUpRequestController as AdminSignUpRequestController;
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
 use App\Http\Controllers\Admin\TwoFactorChallengeController as AdminTwoFactorChallengeController;
 use App\Http\Controllers\Central\PayMongoWebhookController;
@@ -48,6 +49,9 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
                     Route::post('two-factor/recovery-codes', [AdminSecurityController::class, 'regenerateRecoveryCodes'])->name($name('admin.two-factor.recovery-codes'));
                 });
                 Route::redirect('/', '/admin/tenants');
+                Route::get('sign-up-requests', [AdminSignUpRequestController::class, 'index'])->name($name('admin.sign-up-requests.index'));
+                Route::post('sign-up-requests/{pendingSignUp}/approve', [AdminSignUpRequestController::class, 'approve'])->name($name('admin.sign-up-requests.approve'));
+                Route::delete('sign-up-requests/{pendingSignUp}', [AdminSignUpRequestController::class, 'destroy'])->name($name('admin.sign-up-requests.destroy'));
                 Route::get('tenants', [AdminTenantController::class, 'index'])->name($name('admin.tenants.index'));
                 Route::get('tenants/{tenant}', [AdminTenantController::class, 'show'])->name($name('admin.tenants.show'));
                 Route::put('tenants/{tenant}', [AdminTenantController::class, 'update'])->name($name('admin.tenants.update'));

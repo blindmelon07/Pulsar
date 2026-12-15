@@ -37,7 +37,7 @@ class SignUpRequest extends FormRequest
                 function (string $attribute, mixed $value, Closure $fail): void {
                     $heldBySomeoneElse = PendingSignUp::query()
                         ->where('subdomain', $value)
-                        ->where('expires_at', '>', now())
+                        ->holdingAddress()
                         ->where('email', '!=', strtolower((string) $this->input('email')))
                         ->exists();
 

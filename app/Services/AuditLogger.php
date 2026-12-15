@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
 /**
- * Writes audit log entries, stamped with the signed-in user and the request's IP, browser and URL.
+ * Writes audit log entries, stamped with the signed-in user and the request's IP, browser and URL. Only a
+ * business user (the web guard) is stamped: a super admin setting up a business has no row in its users table.
  */
 class AuditLogger
 {
@@ -29,7 +30,7 @@ class AuditLogger
     public function record(string $event, ?Model $subject = null, ?string $description = null, ?array $old = null, ?array $new = null, ?int $userId = null): AuditLog
     {
         return AuditLog::query()->create([
-            'user_id' => $userId ?? Auth::id(),
+            'user_id' => $userId ?? Auth::guard('web')->id(),
             'event' => $event,
             'auditable_type' => $subject?->getMorphClass(),
             'auditable_id' => $subject?->getKey(),

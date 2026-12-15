@@ -27,6 +27,7 @@ class ConfirmSignUp extends Mailable
     {
         return new Content(markdown: 'mail.confirm-sign-up', with: [
             'hours' => (int) config('pulsar.sign_up.link_hours'),
+            'manualApproval' => config('pulsar.tenant_databases') === 'manual',
         ]);
     }
 }

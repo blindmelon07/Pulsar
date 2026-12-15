@@ -202,6 +202,7 @@ class TenantController extends Controller
     /**
      * Permanently delete a business and its database, after taking a final backup (kept for
      * config('pulsar.backups.keep_final_days')). The super admin must type the business address to confirm.
+     * A database made in the hosting control panel (manual mode) is left for the super admin to delete there.
      */
     public function destroy(Request $request, Tenant $tenant, TenantBackups $backups): RedirectResponse
     {
@@ -222,7 +223,13 @@ class TenantController extends Controller
         $tenant->delete();
         File::deleteDirectory(storage_path(config('tenancy.filesystem.suffix_base').$tenant->id));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "{$name} was deleted. Its final backup is {$backup->fileName()}."]);
+        $message = "{$name} was deleted. Its final backup is {$backup->fileName()}.";
+
+        if ($tenant->usesExistingDatabase()) {
+            $message .= " Delete its database ({$tenant->database()->getName()}) in your hosting control panel.";
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return redirect()->route('admin.tenants.index');
     }

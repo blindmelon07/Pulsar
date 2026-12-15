@@ -222,6 +222,15 @@ return [
     | full use for `grace_days`, then turns read-only until it pays (the billing page always works).
     */
     /*
+    | How each business gets its own database:
+    |  - automatic: created and dropped by the app (needs a database user allowed to CREATE/DROP DATABASE, e.g. a VPS).
+    |  - manual: for shared hosting (e.g. Hostinger hPanel), where only the control panel can create databases. A
+    |    confirmed sign-up waits in the super-admin panel; the super admin creates an empty database there, then
+    |    approves the request with its name, user and password. Deleting a business never drops its database.
+    */
+    'tenant_databases' => env('TENANT_DATABASES', 'automatic'),
+
+    /*
     | Sign-ups are confirmed by email before a business and its database are created.
     */
     'sign_up' => [

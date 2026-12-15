@@ -19,6 +19,10 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
  * Access: a paid period (plan + paid_until) wins over the free trial (trial_ends_at, top plan). When both have
  * ended the business keeps full use for config('pulsar.billing.grace_days'), then becomes read-only.
  *
+ * A business approved in manual database mode (shared hosting) runs on a database made in the hosting control
+ * panel: its name, user and password are stored as tenancy internals (the password encrypted), and the app never
+ * creates or drops it.
+ *
  * @property string $id
  * @property string $name
  * @property string $owner_email
@@ -52,7 +56,16 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'trial_ends_at' => 'immutable_datetime',
             'paid_until' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
+            'tenancy_db_password' => 'encrypted',
         ];
+    }
+
+    /**
+     * Whether the business runs on a database made outside the app (manual mode), which the app must never drop.
+     */
+    public function usesExistingDatabase(): bool
+    {
+        return $this->getInternal('create_database') === false;
     }
 
     /**
