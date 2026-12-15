@@ -6,7 +6,7 @@ use App\Http\Controllers\Concerns\ManagesTwoFactorSetup;
 use App\Http\Controllers\Controller;
 
 /**
- * A super admin's own Security page (two-factor sign-in).
+ * A super admin's own Security page (password and two-factor sign-in).
  */
 class SecurityController extends Controller
 {
@@ -30,6 +30,7 @@ class SecurityController extends Controller
     protected function urls(): array
     {
         return [
+            'password' => route('admin.password.update', absolute: false),
             'enable' => route('admin.two-factor.store', absolute: false),
             'confirm' => route('admin.two-factor.confirm', absolute: false),
             'disable' => route('admin.two-factor.destroy', absolute: false),

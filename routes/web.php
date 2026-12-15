@@ -44,6 +44,7 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
                 Route::post('logout', [AdminLoginController::class, 'destroy'])->name($name('admin.logout'));
                 Route::get('security', [AdminSecurityController::class, 'show'])->name($name('admin.security'));
                 Route::middleware('throttle:10,1')->group(function () use ($name): void {
+                    Route::put('password', [AdminSecurityController::class, 'updatePassword'])->name($name('admin.password.update'));
                     Route::post('two-factor', [AdminSecurityController::class, 'enable'])->name($name('admin.two-factor.store'));
                     Route::post('two-factor/confirm', [AdminSecurityController::class, 'confirm'])->name($name('admin.two-factor.confirm'));
                     Route::delete('two-factor', [AdminSecurityController::class, 'disable'])->name($name('admin.two-factor.destroy'));

@@ -102,6 +102,7 @@ Route::middleware([
 
         Route::get('account/security', [AccountSecurityController::class, 'show'])->name('account.security');
         Route::middleware('throttle:10,1')->group(function () {
+            Route::put('account/password', [AccountSecurityController::class, 'updatePassword'])->name('account.password.update');
             Route::post('account/two-factor', [AccountSecurityController::class, 'enable'])->name('account.two-factor.store');
             Route::post('account/two-factor/confirm', [AccountSecurityController::class, 'confirm'])->name('account.two-factor.confirm');
             Route::delete('account/two-factor', [AccountSecurityController::class, 'disable'])->name('account.two-factor.destroy');

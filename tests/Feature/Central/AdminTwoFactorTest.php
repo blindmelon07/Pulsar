@@ -4,6 +4,7 @@ use App\Models\SuperAdmin;
 use App\Services\TwoFactorAuthentication;
 use App\Support\Totp;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 
 beforeEach(function () {
     $this->useCentralContext();
@@ -28,4 +29,22 @@ it('asks super admins with two-factor sign-in for a code, and the console can re
 
     Artisan::call('pulsar:super-admin', ['email' => 'ops@pulsar.test', '--reset-two-factor' => true]);
     expect($superAdmin->refresh()->hasTwoFactorEnabled())->toBeFalse();
+});
+
+it('lets a super admin change their password after giving the current one', function () {
+    $superAdmin = SuperAdmin::query()->create(['name' => 'Ops', 'email' => 'ops@pulsar.test', 'password' => 'secret-pass']);
+    $url = 'http://localhost/admin/password';
+
+    $this->actingAs($superAdmin, 'super_admin')
+        ->put($url, ['current_password' => 'wrong', 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
+        ->assertSessionHasErrors('current_password');
+    $this->put($url, ['current_password' => 'secret-pass', 'password' => 'new-secret-pass', 'password_confirmation' => 'typo'])
+        ->assertSessionHasErrors('password');
+    expect(Hash::check('secret-pass', $superAdmin->refresh()->password))->toBeTrue();
+
+    $this->put($url, ['current_password' => 'secret-pass', 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
+        ->assertSessionHasNoErrors();
+
+    expect(Hash::check('new-secret-pass', $superAdmin->refresh()->password))->toBeTrue();
+    $this->assertAuthenticatedAs($superAdmin, 'super_admin');
 });

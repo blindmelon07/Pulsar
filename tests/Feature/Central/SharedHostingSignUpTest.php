@@ -153,3 +153,15 @@ it('lets the super admin reject a request', function () {
     expect(PendingSignUp::query()->count())->toBe(0)
         ->and(Tenant::query()->whereKey('northwind')->exists())->toBeFalse();
 });
+
+it('switches to a control-panel database even when the central user cannot see it', function () {
+    $this->app['env'] = 'local';
+    $tenant = Tenant::withoutEvents(fn (): Tenant => Tenant::query()->create([
+        'id' => 'hidden', 'name' => 'Hidden DB', 'owner_email' => 'owner@hidden.test',
+        'tenancy_create_database' => false, 'tenancy_db_name' => 'not-visible-to-central.sqlite',
+    ]));
+
+    tenancy()->initialize($tenant);
+
+    expect(DB::connection('tenant')->getConfig('database'))->toEndWith('not-visible-to-central.sqlite');
+});

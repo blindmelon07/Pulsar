@@ -7,13 +7,15 @@ use App\Models\User;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The signed-in user's own "Security" page: turn authenticator-app sign-in on (scan, then confirm with a code),
- * off, and get new recovery codes. Changes other than confirming ask for the current password.
+ * The signed-in user's own "Security" page: change the password, turn authenticator-app sign-in on (scan, then
+ * confirm with a code), off, and get new recovery codes. Changes other than confirming ask for the current password.
  */
 trait ManagesTwoFactorSetup
 {
@@ -27,7 +29,7 @@ trait ManagesTwoFactorSetup
     abstract protected function issuer(): string;
 
     /**
-     * @return array{enable: string, confirm: string, disable: string, recoveryCodes: string}
+     * @return array{password: string, enable: string, confirm: string, disable: string, recoveryCodes: string}
      */
     abstract protected function urls(): array;
 
@@ -46,6 +48,29 @@ trait ManagesTwoFactorSetup
             'recoveryCodesLeft' => count($user->two_factor_recovery_codes ?? []),
             'urls' => $this->urls(),
         ]);
+    }
+
+    /**
+     * Changes the password after checking the current one. A new remember token signs out "remember me" sessions
+     * on other devices.
+     */
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string', 'current_password:'.$this->guardName()],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', PasswordRule::defaults()],
+        ]);
+
+        $this->securityUser($request)->forceFill([
+            'password' => $validated['password'],
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $request->session()->regenerate();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Your password has been changed.']);
+
+        return back();
     }
 
     public function enable(Request $request, TwoFactorAuthentication $twoFactor): RedirectResponse

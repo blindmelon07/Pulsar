@@ -5,6 +5,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\TwoFactorAuthentication;
 use App\Support\Totp;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Turn on two-factor sign-in for the user and return their secret.
@@ -133,4 +134,18 @@ it('lets the user turn it off with their password, and an admin reset it for the
 
     expect($user->refresh()->hasTwoFactorEnabled())->toBeFalse()
         ->and(AuditLog::query()->where('event', 'two_factor_reset')->exists())->toBeTrue();
+});
+
+it('lets a business user change their own password from the security page', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->put(route('account.password.update'), ['current_password' => 'wrong', 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
+        ->assertSessionHasErrors('current_password');
+
+    $this->actingAs($user)
+        ->put(route('account.password.update'), ['current_password' => 'password', 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
+        ->assertSessionHasNoErrors();
+
+    expect(Hash::check('new-secret-pass', $user->refresh()->password))->toBeTrue();
 });
