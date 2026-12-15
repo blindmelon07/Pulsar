@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $number
  * @property int $sale_id
+ * @property int|null $exchange_sale_id
  * @property int $user_id
  * @property RefundMode $refund_mode
  * @property string $total
@@ -21,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['number', 'sale_id', 'user_id', 'refund_mode', 'total', 'reason'])]
+#[Fillable(['number', 'sale_id', 'exchange_sale_id', 'user_id', 'refund_mode', 'total', 'reason'])]
 class SaleReturn extends Model
 {
     use Auditable;
@@ -61,5 +62,15 @@ class SaleReturn extends Model
     public function items(): HasMany
     {
         return $this->hasMany(SaleReturnItem::class);
+    }
+
+    /**
+     * The new sale this return's value paid for, when it was an exchange.
+     *
+     * @return BelongsTo<Sale, $this>
+     */
+    public function exchangeSale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class, 'exchange_sale_id');
     }
 }

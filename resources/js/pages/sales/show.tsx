@@ -1,5 +1,13 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { Ban, CreditCard, Printer, Truck, Undo2 } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    Ban,
+    CalendarClock,
+    CreditCard,
+    Printer,
+    Truck,
+    Undo2,
+} from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -12,9 +20,15 @@ import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
+import {
+    approve as approveDateChange,
+    reject as rejectDateChange,
+} from '@/routes/date-change-requests';
 import { show as showDelivery } from '@/routes/deliveries';
-import { index, receipt } from '@/routes/sales';
+import { index, receipt, show as showSale } from '@/routes/sales';
+import { store as storeDateChange } from '@/routes/sales/date-change-requests';
 import { store as storeDelivery } from '@/routes/sales/deliveries';
+import { create as createExchange } from '@/routes/sales/exchanges';
 import { store as storePayment } from '@/routes/sales/payments';
 import { store as storeReturn } from '@/routes/sales/returns';
 import { store as storeVoidRequest } from '@/routes/sales/void-requests';
@@ -92,6 +106,7 @@ type ReturnRow = {
     reason: string;
     user: string;
     created_at: string | null;
+    exchange_sale: { id: number; number: string } | null;
     items: {
         name: string;
         quantity: number;
@@ -109,6 +124,18 @@ type VoidRequestRow = {
     reviewed_by: string | null;
     review_notes: string | null;
     created_at: string | null;
+};
+
+type DateChangeRow = {
+    id: number;
+    requested_date: string;
+    current_sold_at: string;
+    reason: string;
+    status: string;
+    status_label: string;
+    requested_by: string;
+    reviewed_by: string | null;
+    review_notes: string | null;
 };
 
 const paymentTones: Record<string, BadgeTone> = {
@@ -428,12 +455,77 @@ function VoidDialog({
     );
 }
 
+function DateChangeDialog({
+    sale,
+    open,
+    onClose,
+}: {
+    sale: Sale;
+    open: boolean;
+    onClose: () => void;
+}) {
+    const { data, setData, post, processing, errors, reset } = useForm({
+        requested_date: '',
+        reason: '',
+    });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        post(storeDateChange.url(sale.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                onClose();
+            },
+        });
+    }
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={`Change the date of ${sale.number}`}
+            description={`Now dated ${formatDateTime(sale.sold_at)}. A manager must approve; payments and stock keep their real dates.`}
+        >
+            <form onSubmit={submit} className="flex flex-col gap-4">
+                <Field label="New date" error={errors.requested_date}>
+                    <Input
+                        type="date"
+                        max={new Date().toISOString().slice(0, 10)}
+                        value={data.requested_date}
+                        onChange={(e) =>
+                            setData('requested_date', e.target.value)
+                        }
+                    />
+                </Field>
+                <Field label="Reason" error={errors.reason}>
+                    <Input
+                        value={data.reason}
+                        onChange={(e) => setData('reason', e.target.value)}
+                        placeholder="e.g. Rung up the morning after"
+                    />
+                </Field>
+                <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={processing}>
+                        Send request
+                    </Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
+
 export default function SaleShow({
     sale,
     items,
     payments,
     returns,
     voidRequests,
+    dateChangeRequests,
+    exchangeOf,
     can,
     deliveries,
     paymentMethods,
@@ -444,11 +536,20 @@ export default function SaleShow({
     payments: PaymentRow[];
     returns: ReturnRow[];
     voidRequests: VoidRequestRow[];
+    dateChangeRequests: DateChangeRow[];
+    exchangeOf: {
+        return_number: string;
+        sale_id: number;
+        sale_number: string;
+    } | null;
     can: {
         pay: boolean;
         return: boolean;
         requestVoid: boolean;
         approveVoid: boolean;
+        exchange: boolean;
+        requestDateChange: boolean;
+        approveDateChange: boolean;
         deliver: boolean;
     };
     deliveries: {
@@ -460,15 +561,36 @@ export default function SaleShow({
     paymentMethods: Option[];
     refundModes: Option[];
 }) {
-    const [dialog, setDialog] = useState<'pay' | 'return' | 'void' | null>(
-        null,
-    );
+    const [dialog, setDialog] = useState<
+        'pay' | 'return' | 'void' | 'date' | null
+    >(null);
     const [dialogKey, setDialogKey] = useState(0);
     const isVoided = sale.status === 'voided';
 
-    function openDialog(name: 'pay' | 'return' | 'void') {
+    function openDialog(name: 'pay' | 'return' | 'void' | 'date') {
         setDialogKey((key) => key + 1);
         setDialog(name);
+    }
+
+    function reviewDateChange(requestId: number, approve: boolean) {
+        const notes =
+            window.prompt(
+                approve
+                    ? 'Approval notes (optional)'
+                    : 'Why is this date change rejected?',
+            ) ?? '';
+
+        if (!approve && notes.trim() === '') {
+            return;
+        }
+
+        router.post(
+            approve
+                ? approveDateChange.url(requestId)
+                : rejectDateChange.url(requestId),
+            { review_notes: notes },
+            { preserveScroll: true },
+        );
     }
 
     function review(requestId: number, approve: boolean) {
@@ -532,6 +654,24 @@ export default function SaleShow({
                                     Return
                                 </Button>
                             )}
+                        {can.exchange && (
+                            <Link
+                                href={createExchange.url(sale.id)}
+                                className={buttonClasses('outline')}
+                            >
+                                <ArrowLeftRight />
+                                Exchange
+                            </Link>
+                        )}
+                        {can.requestDateChange && (
+                            <Button
+                                variant="outline"
+                                onClick={() => openDialog('date')}
+                            >
+                                <CalendarClock />
+                                Change date
+                            </Button>
+                        )}
                         {can.requestVoid && (
                             <Button
                                 variant="outline"
@@ -559,6 +699,19 @@ export default function SaleShow({
             {isVoided && (
                 <div className="mb-6 rounded-lg border border-slate-200 bg-slate-100 p-4 text-sm text-slate-700">
                     Voided {formatDateTime(sale.voided_at)}: {sale.void_reason}
+                </div>
+            )}
+
+            {exchangeOf && (
+                <div className="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+                    Exchange for return {exchangeOf.return_number} of{' '}
+                    <Link
+                        href={showSale.url(exchangeOf.sale_id)}
+                        className="font-medium underline"
+                    >
+                        {exchangeOf.sale_number}
+                    </Link>
+                    .
                 </div>
             )}
 
@@ -693,6 +846,23 @@ export default function SaleShow({
                                                 )
                                                 .join(', ')}
                                         </p>
+                                        {saleReturn.exchange_sale && (
+                                            <p className="text-blue-700">
+                                                Exchanged for{' '}
+                                                <Link
+                                                    href={showSale.url(
+                                                        saleReturn.exchange_sale
+                                                            .id,
+                                                    )}
+                                                    className="font-medium underline"
+                                                >
+                                                    {
+                                                        saleReturn.exchange_sale
+                                                            .number
+                                                    }
+                                                </Link>
+                                            </p>
+                                        )}
                                         <p className="text-xs text-slate-500">
                                             {saleReturn.reason} ·{' '}
                                             {saleReturn.user} ·{' '}
@@ -828,6 +998,79 @@ export default function SaleShow({
                         </Card>
                     )}
 
+                    {dateChangeRequests.length > 0 && (
+                        <Card>
+                            <CardHeader title="Date changes" />
+                            <ul className="divide-y divide-slate-100">
+                                {dateChangeRequests.map((dateChange) => (
+                                    <li
+                                        key={dateChange.id}
+                                        className="flex flex-col gap-1 px-5 py-3 text-sm"
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-medium">
+                                                To {dateChange.requested_date}
+                                            </span>
+                                            <Badge
+                                                tone={
+                                                    voidTones[dateChange.status]
+                                                }
+                                            >
+                                                {dateChange.status_label}
+                                            </Badge>
+                                        </div>
+                                        <p className="text-slate-600">
+                                            {dateChange.reason}
+                                        </p>
+                                        <p className="text-xs text-slate-500">
+                                            Asked by {dateChange.requested_by};
+                                            was{' '}
+                                            {formatDateTime(
+                                                dateChange.current_sold_at,
+                                            )}
+                                        </p>
+                                        {dateChange.reviewed_by && (
+                                            <p className="text-xs text-slate-500">
+                                                {dateChange.reviewed_by}
+                                                {dateChange.review_notes
+                                                    ? `: ${dateChange.review_notes}`
+                                                    : ''}
+                                            </p>
+                                        )}
+                                        {can.approveDateChange &&
+                                            dateChange.status === 'pending' && (
+                                                <div className="mt-1 flex gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            reviewDateChange(
+                                                                dateChange.id,
+                                                                true,
+                                                            )
+                                                        }
+                                                    >
+                                                        Approve
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            reviewDateChange(
+                                                                dateChange.id,
+                                                                false,
+                                                            )
+                                                        }
+                                                    >
+                                                        Reject
+                                                    </Button>
+                                                </div>
+                                            )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+
                     {voidRequests.length > 0 && (
                         <Card>
                             <CardHeader title="Void requests" />
@@ -915,6 +1158,14 @@ export default function SaleShow({
                     sale={sale}
                     items={items}
                     modes={refundModes}
+                    open
+                    onClose={() => setDialog(null)}
+                />
+            )}
+            {dialog === 'date' && (
+                <DateChangeDialog
+                    key={dialogKey}
+                    sale={sale}
                     open
                     onClose={() => setDialog(null)}
                 />

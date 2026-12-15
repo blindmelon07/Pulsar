@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\AccountSecurityController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\ChequeController;
 use App\Http\Controllers\CompanySettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DateChangeRequestController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryRouteController;
 use App\Http\Controllers\EmployeeController;
@@ -25,6 +28,7 @@ use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LookupController;
+use App\Http\Controllers\OfflineSaleController;
 use App\Http\Controllers\PayrollRunController;
 use App\Http\Controllers\PayslipAdjustmentController;
 use App\Http\Controllers\PosController;
@@ -36,8 +40,10 @@ use App\Http\Controllers\RemittanceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleExchangeController;
 use App\Http\Controllers\SalePaymentController;
 use App\Http\Controllers\SaleReturnController;
+use App\Http\Controllers\SetupChecklistController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -86,10 +92,20 @@ Route::middleware([
         Route::post('forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:6,1')->name('password.email');
         Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
         Route::post('reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:6,1')->name('password.store');
+        Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
+        Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->middleware('throttle:10,1')->name('two-factor.challenge.store');
     });
 
     Route::middleware('auth')->group(function () {
         Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+
+        Route::get('account/security', [AccountSecurityController::class, 'show'])->name('account.security');
+        Route::middleware('throttle:10,1')->group(function () {
+            Route::post('account/two-factor', [AccountSecurityController::class, 'enable'])->name('account.two-factor.store');
+            Route::post('account/two-factor/confirm', [AccountSecurityController::class, 'confirm'])->name('account.two-factor.confirm');
+            Route::delete('account/two-factor', [AccountSecurityController::class, 'disable'])->name('account.two-factor.destroy');
+            Route::post('account/two-factor/recovery-codes', [AccountSecurityController::class, 'regenerateRecoveryCodes'])->name('account.two-factor.recovery-codes');
+        });
 
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
@@ -131,6 +147,8 @@ Route::middleware([
         Route::middleware('can:pos.use')->group(function () {
             Route::get('pos', [PosController::class, 'index'])->name('pos.index');
             Route::post('pos/sales', [PosController::class, 'store'])->name('pos.sales.store');
+            Route::get('pos/catalog', [OfflineSaleController::class, 'catalog'])->middleware('throttle:30,1')->name('pos.catalog');
+            Route::post('pos/offline-sales', [OfflineSaleController::class, 'store'])->middleware('throttle:240,1')->name('pos.offline-sales.store');
 
             Route::get('register-sessions', [RegisterSessionController::class, 'index'])->name('register-sessions.index');
             Route::post('register-sessions', [RegisterSessionController::class, 'store'])->name('register-sessions.store');
@@ -143,6 +161,7 @@ Route::middleware([
         });
 
         Route::resource('registers', CashRegisterController::class)->only(['index', 'store', 'update'])->middleware('can:registers.manage');
+        Route::post('register-sessions/{session}/corrections', [RegisterSessionController::class, 'correct'])->middleware('can:registers.manage')->name('register-sessions.corrections.store');
 
         Route::middleware('can:sales.view')->group(function () {
             Route::get('sales', [SaleController::class, 'index'])->name('sales.index');
@@ -152,6 +171,16 @@ Route::middleware([
 
         Route::post('sales/{sale}/payments', [SalePaymentController::class, 'store'])->middleware('can:sales.payments')->name('sales.payments.store');
         Route::post('sales/{sale}/returns', [SaleReturnController::class, 'store'])->middleware('can:sales.return')->name('sales.returns.store');
+
+        Route::post('sales/{sale}/date-change-requests', [DateChangeRequestController::class, 'store'])->middleware('can:sales.view')->name('sales.date-change-requests.store');
+        Route::post('sales/{sale}/exchanges', [SaleExchangeController::class, 'store'])->middleware('can:sales.return')->name('sales.exchanges.store');
+        Route::get('sales/{sale}/exchange', [SaleExchangeController::class, 'create'])->middleware('can:sales.return')->name('sales.exchanges.create');
+
+        Route::middleware('can:sales.date.approve')->group(function () {
+            Route::get('date-change-requests', [DateChangeRequestController::class, 'index'])->name('date-change-requests.index');
+            Route::post('date-change-requests/{dateChangeRequest}/approve', [DateChangeRequestController::class, 'approve'])->name('date-change-requests.approve');
+            Route::post('date-change-requests/{dateChangeRequest}/reject', [DateChangeRequestController::class, 'reject'])->name('date-change-requests.reject');
+        });
 
         Route::middleware('can:sales.void.approve')->group(function () {
             Route::get('void-requests', [VoidRequestController::class, 'index'])->name('void-requests.index');
@@ -350,9 +379,11 @@ Route::middleware([
         Route::middleware('can:settings.manage')->group(function () {
             Route::get('settings/company', [CompanySettingsController::class, 'edit'])->name('settings.company.edit');
             Route::post('settings/company', [CompanySettingsController::class, 'update'])->name('settings.company.update');
+            Route::post('setup-checklist/dismiss', SetupChecklistController::class)->name('setup-checklist.dismiss');
         });
 
         Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');
+        Route::delete('users/{user}/two-factor', [UserController::class, 'disableTwoFactor'])->middleware('can:users.manage')->name('users.two-factor.destroy');
         Route::resource('roles', RoleController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('can:roles.manage');
     });
 });

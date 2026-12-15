@@ -22,7 +22,7 @@ class EnforceSubscription
      *
      * @var list<string>
      */
-    private const ALWAYS_ALLOWED = ['login', 'login.store', 'logout', 'password.*', 'billing.*'];
+    private const ALWAYS_ALLOWED = ['login', 'login.store', 'logout', 'password.*', 'two-factor.*', 'account.*', 'billing.*'];
 
     public function handle(Request $request, Closure $next): Response
     {

@@ -24,6 +24,7 @@ enum Permission: string
     case SalesPayments = 'sales.payments';
     case SalesReturn = 'sales.return';
     case SalesVoidApprove = 'sales.void.approve';
+    case SalesDateApprove = 'sales.date.approve';
     case SalesDiscountOverride = 'sales.discount.override';
     case QuotationsManage = 'quotations.manage';
     case QuotationsApprove = 'quotations.approve';
@@ -69,6 +70,7 @@ enum Permission: string
             self::SalesPayments => 'Record payments on sales',
             self::SalesReturn => 'Process returns and refunds',
             self::SalesVoidApprove => 'Approve void requests',
+            self::SalesDateApprove => 'Approve sale date changes',
             self::SalesDiscountOverride => 'Approve discounts above the cashier limit',
             self::QuotationsManage => 'Create and edit quotations',
             self::QuotationsApprove => 'Approve quotations',
@@ -100,7 +102,7 @@ enum Permission: string
     {
         return match ($this) {
             self::PosUse, self::RegistersManage => 'POS',
-            self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDiscountOverride => 'Sales',
+            self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDateApprove, self::SalesDiscountOverride => 'Sales',
             self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
             self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',
             self::HrManage, self::AttendanceClock, self::PayrollManage => 'HR and payroll',

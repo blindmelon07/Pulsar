@@ -6,6 +6,8 @@ import {
     Plus,
     Printer,
     Receipt,
+    CloudOff,
+    RefreshCw,
     ShoppingCart,
     Store,
     Trash2,
@@ -21,7 +23,18 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
+import { useOnline } from '@/hooks/use-online';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import type { QueuedSale } from '@/lib/offline-pos';
+import {
+    discardQueuedSale,
+    queuedSales,
+    queueSale,
+    refreshCatalog,
+    registerPosServiceWorker,
+    searchCatalog,
+    syncQueue,
+} from '@/lib/offline-pos';
 import {
     cartItemsPayload,
     fromCents,
@@ -86,6 +99,114 @@ const emptySale: PosForm = {
     override_email: '',
     override_password: '',
 };
+
+/** The sale as the server expects it, online or queued offline. */
+function salePayload(current: PosForm, needsOverride: boolean) {
+    return {
+        items: cartItemsPayload(current.lines),
+        customer_id: current.customer?.id ?? null,
+        order_discount_type: current.order_discount_type || null,
+        order_discount_value: current.order_discount_value || 0,
+        delivery_fee: current.delivery_fee || 0,
+        surcharge: current.surcharge || 0,
+        withholding_tax: current.withholding_tax || 0,
+        reference_number: current.reference_number || null,
+        notes: current.notes || null,
+        payments: current.payments
+            .filter((row) => toCents(row.amount) > 0)
+            .map((row) => ({
+                method: row.method,
+                amount: row.amount,
+                reference: row.reference || null,
+            })),
+        override: needsOverride
+            ? {
+                  email: current.override_email,
+                  password: current.override_password,
+              }
+            : null,
+    };
+}
+
+/**
+ * Offline status and the sales waiting on this device: send now, and retry or discard any the server refused.
+ */
+function OfflineBar({
+    online,
+    queue,
+    syncing,
+    message,
+    onSync,
+    onDiscard,
+}: {
+    online: boolean;
+    queue: QueuedSale[];
+    syncing: boolean;
+    message: string | null;
+    onSync: (includeFailed: boolean) => void;
+    onDiscard: (sale: QueuedSale) => void;
+}) {
+    const pending = queue.filter((sale) => sale.status === 'pending');
+    const failed = queue.filter((sale) => sale.status === 'failed');
+
+    if (online && queue.length === 0 && !message) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div className="flex flex-wrap items-center gap-3">
+                {!online && (
+                    <span className="flex items-center gap-2 font-medium">
+                        <CloudOff className="size-4" />
+                        Offline. Sales are saved on this device and sent when
+                        the connection is back.
+                    </span>
+                )}
+                {pending.length > 0 && (
+                    <span>
+                        {pending.length} sale
+                        {pending.length === 1 ? '' : 's'} waiting to send.
+                    </span>
+                )}
+                {online && queue.length > 0 && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={syncing}
+                        onClick={() => onSync(true)}
+                    >
+                        <RefreshCw className={syncing ? 'animate-spin' : ''} />
+                        Send now
+                    </Button>
+                )}
+                {message && <span className="text-amber-800">{message}</span>}
+            </div>
+            {failed.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                    {failed.map((sale) => (
+                        <li
+                            key={sale.client_uuid}
+                            className="flex flex-wrap items-center gap-2 text-red-700"
+                        >
+                            <span>
+                                {formatDateTime(sale.sold_at)} ·{' '}
+                                {formatMoney(sale.amount_due)}: {sale.error}
+                            </span>
+                            <button
+                                type="button"
+                                className="text-xs underline"
+                                onClick={() => onDiscard(sale)}
+                            >
+                                Discard
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
 
 function OpenRegister({ registers }: { registers: RegisterOption[] }) {
     const { data, setData, post, processing, errors } = useForm({
@@ -201,12 +322,76 @@ function Register({
     const balance = Math.max(0, cart.amountDue - (tendered - change));
     const needsOverride =
         !canOverrideDiscount && cart.discountPercent > maxDiscountPercent;
+    const online = useOnline();
+    const [completedOffline, setCompletedOffline] = useState(false);
+    const [queue, setQueue] = useState<QueuedSale[]>([]);
+    const [syncing, setSyncing] = useState(false);
+    const [syncMessage, setSyncMessage] = useState<string | null>(null);
+    const [offlineError, setOfflineError] = useState<string | null>(null);
+
+    function reloadQueue() {
+        void queuedSales()
+            .then(setQueue)
+            .catch(() => setQueue([]));
+    }
+
+    async function sync(includeFailed = false) {
+        if (syncing) {
+            return;
+        }
+
+        setSyncing(true);
+
+        try {
+            const result = await syncQueue(includeFailed);
+            const parts = [
+                result.synced > 0
+                    ? `${result.synced} offline sale${result.synced === 1 ? '' : 's'} sent.`
+                    : null,
+                result.stopped === 'signed_out'
+                    ? 'Your sign-in expired. Sign in again to send the rest.'
+                    : null,
+                result.failed > 0
+                    ? `${result.failed} could not be recorded; see below.`
+                    : null,
+                ...result.warnings,
+            ].filter(Boolean);
+            setSyncMessage(parts.length > 0 ? parts.join(' ') : null);
+        } catch {
+            setSyncMessage('Could not read the offline sales on this device.');
+        } finally {
+            setSyncing(false);
+            reloadQueue();
+        }
+    }
 
     useEffect(() => {
         if (flash.completedSale) {
             setCompleted(flash.completedSale);
+            setCompletedOffline(false);
         }
     }, [flash.completedSale]);
+
+    useEffect(() => {
+        registerPosServiceWorker();
+        reloadQueue();
+
+        if (navigator.onLine) {
+            void refreshCatalog(session.warehouse_id).catch(() => undefined);
+        }
+    }, [session.warehouse_id]);
+
+    useEffect(() => {
+        if (!online) {
+            return;
+        }
+
+        void sync();
+        const timer = setInterval(() => void sync(), 60_000);
+
+        return () => clearInterval(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [online]);
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {
@@ -285,8 +470,75 @@ function Register({
         reset();
         clearErrors();
         setCompleted(null);
+        setCompletedOffline(false);
+        setOfflineError(null);
         setShowMore(false);
         setTimeout(() => searchRef.current?.focus(), 0);
+    }
+
+    async function saveOffline() {
+        if (needsOverride) {
+            setOfflineError(
+                'A manager discount approval needs a connection. Remove the discount or wait until you are back online.',
+            );
+
+            return;
+        }
+
+        if (balance > 0) {
+            setOfflineError(
+                'Offline sales must be paid in full; charging to an account needs a connection.',
+            );
+
+            return;
+        }
+
+        if (
+            data.payments.some(
+                (row) =>
+                    row.method !== 'cash' &&
+                    toCents(row.amount) > 0 &&
+                    row.reference.trim() === '',
+            )
+        ) {
+            setOfflineError(
+                'Enter the reference number of each non-cash payment.',
+            );
+
+            return;
+        }
+
+        const clientUuid = crypto.randomUUID();
+
+        try {
+            await queueSale({
+                client_uuid: clientUuid,
+                register_session_id: session.id,
+                sold_at: new Date().toISOString(),
+                payload: salePayload(data, false),
+                amount_due: fromCents(cart.amountDue).toFixed(2),
+                status: 'pending',
+            });
+        } catch {
+            setOfflineError(
+                'This device could not save the sale. Check that the browser allows site storage.',
+            );
+
+            return;
+        }
+
+        setCompleted({
+            id: 0,
+            number: `offline ${clientUuid.slice(0, 8)}`,
+            total: fromCents(cart.amountDue).toFixed(2),
+            change: fromCents(change).toFixed(2),
+            balance: '0',
+        });
+        setCompletedOffline(true);
+        setOfflineError(null);
+        reset();
+        setShowMore(false);
+        reloadQueue();
     }
 
     function submit(event?: FormEvent) {
@@ -296,36 +548,22 @@ function Register({
             return;
         }
 
-        transform((current) => ({
-            items: cartItemsPayload(current.lines),
-            customer_id: current.customer?.id ?? null,
-            order_discount_type: current.order_discount_type || null,
-            order_discount_value: current.order_discount_value || 0,
-            delivery_fee: current.delivery_fee || 0,
-            surcharge: current.surcharge || 0,
-            withholding_tax: current.withholding_tax || 0,
-            reference_number: current.reference_number || null,
-            notes: current.notes || null,
-            payments: current.payments
-                .filter((row) => toCents(row.amount) > 0)
-                .map((row) => ({
-                    method: row.method,
-                    amount: row.amount,
-                    reference: row.reference || null,
-                })),
-            override: needsOverride
-                ? {
-                      email: current.override_email,
-                      password: current.override_password,
-                  }
-                : null,
-        }));
+        if (!navigator.onLine) {
+            void saveOffline();
+
+            return;
+        }
+
+        transform((current) => salePayload(current, needsOverride));
 
         form.post(storeSale.url(), {
             preserveScroll: true,
             onSuccess: () => {
                 reset();
                 setShowMore(false);
+            },
+            onNetworkError: () => {
+                void saveOffline();
             },
         });
     }
@@ -341,11 +579,30 @@ function Register({
             className="grid gap-4 p-4 lg:grid-cols-[1fr_400px] lg:p-6"
         >
             <div className="flex min-w-0 flex-col gap-4">
+                <OfflineBar
+                    online={online}
+                    queue={queue}
+                    syncing={syncing}
+                    message={syncMessage}
+                    onSync={(includeFailed) => void sync(includeFailed)}
+                    onDiscard={(sale) => {
+                        if (
+                            window.confirm(
+                                `Discard this ${formatMoney(sale.amount_due)} sale? It will not be recorded and its stock will not be deducted.`,
+                            )
+                        ) {
+                            void discardQueuedSale(sale.client_uuid).then(
+                                reloadQueue,
+                            );
+                        }
+                    }}
+                />
                 <ProductSearch
                     inputRef={searchRef}
                     autoFocus
                     warehouseId={session.warehouse_id}
                     onPick={addProduct}
+                    fallbackSearch={searchCatalog}
                 />
                 <Card className="flex-1">
                     <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
@@ -770,6 +1027,13 @@ function Register({
                             </div>
                         )}
 
+                        {offlineError && (
+                            <div className="flex gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                                <p>{offlineError}</p>
+                            </div>
+                        )}
+
                         {generalErrors.length > 0 && (
                             <div className="flex gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
                                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
@@ -797,7 +1061,11 @@ function Register({
             <Dialog
                 open={completed !== null}
                 onClose={newSale}
-                title={`Sale ${completed?.number ?? ''} completed`}
+                title={
+                    completedOffline
+                        ? 'Sale saved on this device'
+                        : `Sale ${completed?.number ?? ''} completed`
+                }
             >
                 {completed && (
                     <div className="flex flex-col gap-5">
@@ -812,27 +1080,43 @@ function Register({
                                     ` · ${formatMoney(completed.balance)} charged to account`}
                             </p>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                            <a
-                                href={saleReceipt.url(completed.id)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={buttonClasses('outline')}
-                            >
-                                <Printer />
-                                Print receipt
-                            </a>
-                            <Button autoFocus onClick={newSale}>
-                                <Receipt />
-                                New sale
-                            </Button>
-                        </div>
-                        <Link
-                            href={showSale.url(completed.id)}
-                            className="text-center text-sm text-primary hover:underline"
-                        >
-                            View sale details
-                        </Link>
+                        {completedOffline ? (
+                            <>
+                                <p className="text-sm text-slate-600">
+                                    You are offline. The sale gets its number
+                                    and receipt when it is sent, automatically,
+                                    once the connection is back.
+                                </p>
+                                <Button autoFocus onClick={newSale}>
+                                    <Receipt />
+                                    New sale
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <a
+                                        href={saleReceipt.url(completed.id)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className={buttonClasses('outline')}
+                                    >
+                                        <Printer />
+                                        Print receipt
+                                    </a>
+                                    <Button autoFocus onClick={newSale}>
+                                        <Receipt />
+                                        New sale
+                                    </Button>
+                                </div>
+                                <Link
+                                    href={showSale.url(completed.id)}
+                                    className="text-center text-sm text-primary hover:underline"
+                                >
+                                    View sale details
+                                </Link>
+                            </>
+                        )}
                     </div>
                 )}
             </Dialog>

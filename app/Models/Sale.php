@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
@@ -24,6 +25,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $number
+ * @property string|null $client_uuid set when the sale was rung up offline and synced later
  * @property int|null $customer_id
  * @property-read Customer|null $customer null for walk-in sales
  * @property int $warehouse_id
@@ -58,7 +60,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'number', 'customer_id', 'warehouse_id', 'register_session_id', 'quotation_id', 'user_id', 'agent_id', 'sold_at', 'status',
+    'number', 'client_uuid', 'customer_id', 'warehouse_id', 'register_session_id', 'quotation_id', 'user_id', 'agent_id', 'sold_at', 'status',
     'reference_number', 'subtotal', 'discount_total', 'order_discount_type', 'order_discount_value', 'discount_approved_by',
     'delivery_fee', 'surcharge', 'total', 'withholding_tax', 'amount_due', 'returned_total', 'amount_paid', 'balance',
     'payment_status', 'cash_tendered', 'change_given', 'due_date', 'notes', 'voided_at', 'void_reason',
@@ -209,5 +211,23 @@ class Sale extends Model
     public function voidRequests(): HasMany
     {
         return $this->hasMany(VoidRequest::class);
+    }
+
+    /**
+     * @return HasMany<DateChangeRequest, $this>
+     */
+    public function dateChangeRequests(): HasMany
+    {
+        return $this->hasMany(DateChangeRequest::class);
+    }
+
+    /**
+     * The return whose value paid for this sale, when it was rung up as an exchange.
+     *
+     * @return HasOne<SaleReturn, $this>
+     */
+    public function exchangeReturn(): HasOne
+    {
+        return $this->hasOne(SaleReturn::class, 'exchange_sale_id');
     }
 }

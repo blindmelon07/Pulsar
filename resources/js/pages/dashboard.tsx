@@ -5,6 +5,8 @@ import type { DashboardAlert } from '@/components/dashboard-alerts';
 import { DashboardAlerts } from '@/components/dashboard-alerts';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import type { SetupStep } from '@/components/setup-checklist';
+import { SetupChecklist } from '@/components/setup-checklist';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
@@ -74,11 +76,13 @@ function ListSkeleton() {
 
 export default function Dashboard({
     stats,
+    setup,
     alerts,
     lowStock,
     recentMovements,
 }: {
     stats: Stats;
+    setup: SetupStep[] | null;
     alerts?: DashboardAlert[];
     lowStock?: LowStockItem[];
     recentMovements?: RecentMovement[];
@@ -91,6 +95,8 @@ export default function Dashboard({
                 title="Dashboard"
                 description={`Welcome back, ${auth.user?.name ?? ''}.`}
             />
+
+            {setup && <SetupChecklist steps={setup} />}
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <StatCard

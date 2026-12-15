@@ -1,16 +1,20 @@
 import { Link, useForm } from '@inertiajs/react';
-import { Lock, ShoppingCart } from 'lucide-react';
+import { Lock, PencilLine, ShoppingCart } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { formatDateTime, formatMoney } from '@/lib/format';
+import { queuedSales } from '@/lib/offline-pos';
 import { index as posIndex } from '@/routes/pos';
 import { close, index } from '@/routes/register-sessions';
+import { store as storeCorrection } from '@/routes/register-sessions/corrections';
 import { store as storeMovement } from '@/routes/register-sessions/movements';
 import type { Option } from '@/types';
 
@@ -50,6 +54,15 @@ type Movement = {
     created_at: string | null;
 };
 
+type Correction = {
+    id: number;
+    previous_counted_cash: string;
+    counted_cash: string;
+    reason: string;
+    user: string;
+    created_at: string | null;
+};
+
 function SummaryRow({
     label,
     value,
@@ -82,19 +95,146 @@ function denominationLabel(value: number): string {
     return value < 1 ? `${value * 100}¢` : `₱${value.toLocaleString()}`;
 }
 
+function CorrectionDialog({
+    session,
+    denominations,
+    onClose,
+}: {
+    session: Session;
+    denominations: number[];
+    onClose: () => void;
+}) {
+    const form = useForm({
+        breakdown: Object.fromEntries(
+            denominations.map((value) => [
+                String(value),
+                String(session.cash_breakdown?.[String(value)] ?? ''),
+            ]),
+        ) as Record<string, string>,
+        reason: '',
+    });
+    const counted = denominations.reduce(
+        (sum, value) =>
+            sum + value * Number(form.data.breakdown[String(value)] || 0),
+        0,
+    );
+    const errors = form.errors as Record<string, string | undefined>;
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(storeCorrection.url(session.id), {
+            preserveScroll: true,
+            onSuccess: onClose,
+        });
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={onClose}
+            title="Correct the cash count"
+            description="Enter the recount. The old count is kept in the history below."
+        >
+            <form onSubmit={submit} className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    {denominations.map((value) => (
+                        <label
+                            key={value}
+                            className="flex items-center gap-2 text-sm"
+                        >
+                            <span className="w-14 text-right font-medium text-slate-600">
+                                {denominationLabel(value)}
+                            </span>
+                            <span className="text-slate-400">×</span>
+                            <Input
+                                type="number"
+                                min="0"
+                                step="1"
+                                className="h-9"
+                                aria-label={`Count of ${denominationLabel(value)}`}
+                                value={form.data.breakdown[String(value)]}
+                                onChange={(e) =>
+                                    form.setData('breakdown', {
+                                        ...form.data.breakdown,
+                                        [String(value)]: e.target.value,
+                                    })
+                                }
+                            />
+                        </label>
+                    ))}
+                </div>
+                <div className="flex flex-col gap-1 rounded-lg bg-slate-50 p-3 text-sm">
+                    <SummaryRow
+                        label="Was counted"
+                        value={session.counted_cash ?? 0}
+                    />
+                    <SummaryRow label="Recount" value={counted} />
+                    <SummaryRow
+                        label="New variance"
+                        value={counted - Number(session.expected_cash ?? 0)}
+                        strong
+                    />
+                </div>
+                <Field label="Reason" error={form.errors.reason} required>
+                    <Input
+                        value={form.data.reason}
+                        onChange={(e) => form.setData('reason', e.target.value)}
+                        placeholder="e.g. A ₱1,000 bundle was found in the safe"
+                    />
+                </Field>
+                {(errors.breakdown || errors.session) && (
+                    <p className="text-sm text-red-600">
+                        {errors.breakdown ?? errors.session}
+                    </p>
+                )}
+                <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={form.processing}>
+                        Save correction
+                    </Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
+
 export default function RegisterSessionShow({
     session,
     summary,
     movements,
+    corrections,
+    canCorrect,
     denominations,
     movementTypes,
 }: {
     session: Session;
     summary: Summary;
     movements: Movement[];
+    corrections: Correction[];
+    canCorrect: boolean;
     denominations: number[];
     movementTypes: Option[];
 }) {
+    const [correcting, setCorrecting] = useState(false);
+    const [waitingOffline, setWaitingOffline] = useState(0);
+
+    useEffect(() => {
+        if (!session.is_open || typeof indexedDB === 'undefined') {
+            return;
+        }
+
+        void queuedSales()
+            .then((sales) =>
+                setWaitingOffline(
+                    sales.filter(
+                        (sale) => sale.register_session_id === session.id,
+                    ).length,
+                ),
+            )
+            .catch(() => setWaitingOffline(0));
+    }, [session.id, session.is_open]);
     const movementForm = useForm({ type: 'cash_in', amount: '', reason: '' });
     const closeForm = useForm({
         breakdown: Object.fromEntries(
@@ -339,164 +479,249 @@ export default function RegisterSessionShow({
                     </Card>
                 </div>
 
-                <Card className="self-start">
-                    <CardHeader
-                        title={
-                            session.is_open ? 'Close register' : 'Closing count'
-                        }
-                        description={
-                            session.is_open
-                                ? 'Count every bill and coin in the drawer.'
-                                : (session.closing_notes ?? undefined)
-                        }
-                    />
-                    <CardBody>
-                        {session.is_open ? (
-                            <form
-                                onSubmit={closeSession}
-                                className="flex flex-col gap-3"
-                            >
-                                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                                    {denominations.map((value) => (
-                                        <label
-                                            key={value}
-                                            className="flex items-center gap-2 text-sm"
-                                        >
-                                            <span className="w-14 text-right font-medium text-slate-600">
-                                                {denominationLabel(value)}
-                                            </span>
-                                            <span className="text-slate-400">
-                                                ×
-                                            </span>
-                                            <Input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                className="h-9"
-                                                aria-label={`Count of ${denominationLabel(value)}`}
-                                                value={
-                                                    closeForm.data.breakdown[
-                                                        String(value)
-                                                    ]
-                                                }
-                                                onChange={(e) =>
-                                                    closeForm.setData(
-                                                        'breakdown',
-                                                        {
-                                                            ...closeForm.data
-                                                                .breakdown,
-                                                            [String(value)]:
-                                                                e.target.value,
-                                                        },
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    ))}
-                                </div>
-                                <div className="flex flex-col gap-1 rounded-lg bg-slate-50 p-3 text-sm">
-                                    <SummaryRow
-                                        label="Counted"
-                                        value={counted}
-                                    />
-                                    <SummaryRow
-                                        label="Expected"
-                                        value={summary.expected_cash}
-                                    />
-                                    <div className="flex justify-between font-semibold">
-                                        <span>Variance</span>
-                                        <span
-                                            className={
-                                                Math.abs(variance) < 0.005
-                                                    ? 'text-emerald-700 tabular-nums'
-                                                    : 'text-red-600 tabular-nums'
-                                            }
-                                        >
-                                            {formatMoney(variance)}
-                                        </span>
-                                    </div>
-                                </div>
-                                <Field
-                                    label="Notes"
-                                    error={closeForm.errors.closing_notes}
-                                >
-                                    <Textarea
-                                        rows={2}
-                                        value={closeForm.data.closing_notes}
-                                        onChange={(e) =>
-                                            closeForm.setData(
-                                                'closing_notes',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </Field>
-                                {(
-                                    closeForm.errors as Record<
-                                        string,
-                                        string | undefined
+                <div className="flex flex-col gap-6 self-start">
+                    <Card>
+                        <CardHeader
+                            title={
+                                session.is_open
+                                    ? 'Close register'
+                                    : 'Closing count'
+                            }
+                            description={
+                                session.is_open
+                                    ? 'Count every bill and coin in the drawer.'
+                                    : (session.closing_notes ?? undefined)
+                            }
+                            actions={
+                                canCorrect && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setCorrecting(true)}
                                     >
-                                ).session && (
-                                    <p className="text-sm text-red-600">
-                                        {
-                                            (
-                                                closeForm.errors as Record<
-                                                    string,
-                                                    string | undefined
-                                                >
-                                            ).session
-                                        }
-                                    </p>
-                                )}
-                                <Button
-                                    type="submit"
-                                    variant="danger"
-                                    disabled={closeForm.processing}
+                                        <PencilLine />
+                                        Correct
+                                    </Button>
+                                )
+                            }
+                        />
+                        <CardBody>
+                            {session.is_open ? (
+                                <form
+                                    onSubmit={closeSession}
+                                    className="flex flex-col gap-3"
                                 >
-                                    <Lock />
-                                    Close register
-                                </Button>
-                            </form>
-                        ) : (
-                            <div className="flex flex-col gap-1.5 text-sm">
-                                {denominations
-                                    .filter(
-                                        (value) =>
-                                            (session.cash_breakdown?.[
-                                                String(value)
-                                            ] ?? 0) > 0,
-                                    )
-                                    .map((value) => {
-                                        const count =
-                                            session.cash_breakdown?.[
-                                                String(value)
-                                            ] ?? 0;
-
-                                        return (
-                                            <div
+                                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                                        {denominations.map((value) => (
+                                            <label
                                                 key={value}
-                                                className="flex justify-between"
+                                                className="flex items-center gap-2 text-sm"
                                             >
-                                                <span className="text-slate-500">
-                                                    {denominationLabel(value)} ×{' '}
-                                                    {count}
+                                                <span className="w-14 text-right font-medium text-slate-600">
+                                                    {denominationLabel(value)}
                                                 </span>
-                                                <span className="tabular-nums">
-                                                    {formatMoney(value * count)}
+                                                <span className="text-slate-400">
+                                                    ×
                                                 </span>
-                                            </div>
-                                        );
-                                    })}
-                                <SummaryRow
-                                    label="Total counted"
-                                    value={session.counted_cash ?? 0}
-                                    strong
-                                />
-                            </div>
-                        )}
-                    </CardBody>
-                </Card>
+                                                <Input
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    className="h-9"
+                                                    aria-label={`Count of ${denominationLabel(value)}`}
+                                                    value={
+                                                        closeForm.data
+                                                            .breakdown[
+                                                            String(value)
+                                                        ]
+                                                    }
+                                                    onChange={(e) =>
+                                                        closeForm.setData(
+                                                            'breakdown',
+                                                            {
+                                                                ...closeForm
+                                                                    .data
+                                                                    .breakdown,
+                                                                [String(value)]:
+                                                                    e.target
+                                                                        .value,
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <div className="flex flex-col gap-1 rounded-lg bg-slate-50 p-3 text-sm">
+                                        <SummaryRow
+                                            label="Counted"
+                                            value={counted}
+                                        />
+                                        <SummaryRow
+                                            label="Expected"
+                                            value={summary.expected_cash}
+                                        />
+                                        <div className="flex justify-between font-semibold">
+                                            <span>Variance</span>
+                                            <span
+                                                className={
+                                                    Math.abs(variance) < 0.005
+                                                        ? 'text-emerald-700 tabular-nums'
+                                                        : 'text-red-600 tabular-nums'
+                                                }
+                                            >
+                                                {formatMoney(variance)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <Field
+                                        label="Notes"
+                                        error={closeForm.errors.closing_notes}
+                                    >
+                                        <Textarea
+                                            rows={2}
+                                            value={closeForm.data.closing_notes}
+                                            onChange={(e) =>
+                                                closeForm.setData(
+                                                    'closing_notes',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Field>
+                                    {(
+                                        closeForm.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).session && (
+                                        <p className="text-sm text-red-600">
+                                            {
+                                                (
+                                                    closeForm.errors as Record<
+                                                        string,
+                                                        string | undefined
+                                                    >
+                                                ).session
+                                            }
+                                        </p>
+                                    )}
+                                    {waitingOffline > 0 && (
+                                        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                                            {waitingOffline} sale
+                                            {waitingOffline === 1
+                                                ? ''
+                                                : 's'}{' '}
+                                            from this session{' '}
+                                            {waitingOffline === 1
+                                                ? 'is'
+                                                : 'are'}{' '}
+                                            still saved on this device. Open the
+                                            POS while online to send them before
+                                            closing.
+                                        </p>
+                                    )}
+                                    <Button
+                                        type="submit"
+                                        variant="danger"
+                                        disabled={
+                                            closeForm.processing ||
+                                            waitingOffline > 0
+                                        }
+                                    >
+                                        <Lock />
+                                        Close register
+                                    </Button>
+                                </form>
+                            ) : (
+                                <div className="flex flex-col gap-1.5 text-sm">
+                                    {denominations
+                                        .filter(
+                                            (value) =>
+                                                (session.cash_breakdown?.[
+                                                    String(value)
+                                                ] ?? 0) > 0,
+                                        )
+                                        .map((value) => {
+                                            const count =
+                                                session.cash_breakdown?.[
+                                                    String(value)
+                                                ] ?? 0;
+
+                                            return (
+                                                <div
+                                                    key={value}
+                                                    className="flex justify-between"
+                                                >
+                                                    <span className="text-slate-500">
+                                                        {denominationLabel(
+                                                            value,
+                                                        )}{' '}
+                                                        × {count}
+                                                    </span>
+                                                    <span className="tabular-nums">
+                                                        {formatMoney(
+                                                            value * count,
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    <SummaryRow
+                                        label="Total counted"
+                                        value={session.counted_cash ?? 0}
+                                        strong
+                                    />
+                                </div>
+                            )}
+                        </CardBody>
+                    </Card>
+
+                    {corrections.length > 0 && (
+                        <Card>
+                            <CardHeader
+                                title="Corrections"
+                                description="Recounts after closing, newest first."
+                            />
+                            <ul className="divide-y divide-slate-100">
+                                {corrections.map((correction) => (
+                                    <li
+                                        key={correction.id}
+                                        className="flex flex-col gap-0.5 px-5 py-3 text-sm"
+                                    >
+                                        <span className="font-medium tabular-nums">
+                                            {formatMoney(
+                                                correction.previous_counted_cash,
+                                            )}{' '}
+                                            →{' '}
+                                            {formatMoney(
+                                                correction.counted_cash,
+                                            )}
+                                        </span>
+                                        <span className="text-slate-600">
+                                            {correction.reason}
+                                        </span>
+                                        <span className="text-xs text-slate-500">
+                                            {correction.user} ·{' '}
+                                            {formatDateTime(
+                                                correction.created_at,
+                                            )}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+                </div>
             </div>
+
+            {correcting && (
+                <CorrectionDialog
+                    session={session}
+                    denominations={denominations}
+                    onClose={() => setCorrecting(false)}
+                />
+            )}
         </>
     );
 }

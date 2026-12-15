@@ -14,6 +14,7 @@ use App\Enums\TransferStatus;
 use App\Enums\VoidRequestStatus;
 use App\Models\AttendanceRecord;
 use App\Models\Cheque;
+use App\Models\DateChangeRequest;
 use App\Models\Employee;
 use App\Models\GovernmentRemittance;
 use App\Models\Holiday;
@@ -60,6 +61,10 @@ class DashboardAlerts
             Permission::SalesVoidApprove->value => fn (): array => [$this->count(
                 'void_requests', 'amber', 'Void requests waiting for approval',
                 VoidRequest::query()->where('status', VoidRequestStatus::Pending)->count(), 'void-requests.index',
+            )],
+            Permission::SalesDateApprove->value => fn (): array => [$this->count(
+                'date_change_requests', 'amber', 'Sale date changes waiting for approval',
+                DateChangeRequest::query()->where('status', VoidRequestStatus::Pending)->count(), 'date-change-requests.index',
             )],
             Permission::QuotationsApprove->value => fn (): array => [$this->count(
                 'quotations', 'blue', 'Draft quotations to review',

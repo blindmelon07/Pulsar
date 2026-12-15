@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TwoFactorAuthenticatable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -19,7 +20,7 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
 #[Hidden(['password', 'remember_token'])]
 class SuperAdmin extends Authenticatable
 {
-    use CentralConnection;
+    use CentralConnection, TwoFactorAuthenticatable;
 
     /**
      * @return array<string, string>

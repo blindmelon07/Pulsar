@@ -15,7 +15,7 @@ class AuditLogger
     /**
      * Attributes never stored, or stored only as "(changed)".
      */
-    private const SECRET = ['password', 'remember_token'];
+    private const SECRET = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     /**
      * Attributes left out because they change on every save.

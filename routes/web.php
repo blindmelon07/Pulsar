@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\LoginController as AdminLoginController;
+use App\Http\Controllers\Admin\SecurityController as AdminSecurityController;
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
+use App\Http\Controllers\Admin\TwoFactorChallengeController as AdminTwoFactorChallengeController;
 use App\Http\Controllers\Central\PayMongoWebhookController;
 use App\Http\Controllers\Central\SignUpController;
 use Illuminate\Support\Facades\Route;
@@ -32,10 +34,19 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
             Route::middleware('guest:super_admin')->group(function () use ($name): void {
                 Route::get('login', [AdminLoginController::class, 'create'])->name($name('admin.login'));
                 Route::post('login', [AdminLoginController::class, 'store'])->middleware('throttle:10,1')->name($name('admin.login.store'));
+                Route::get('two-factor-challenge', [AdminTwoFactorChallengeController::class, 'create'])->name($name('admin.two-factor.challenge'));
+                Route::post('two-factor-challenge', [AdminTwoFactorChallengeController::class, 'store'])->middleware('throttle:10,1')->name($name('admin.two-factor.challenge.store'));
             });
 
             Route::middleware('auth:super_admin')->group(function () use ($name): void {
                 Route::post('logout', [AdminLoginController::class, 'destroy'])->name($name('admin.logout'));
+                Route::get('security', [AdminSecurityController::class, 'show'])->name($name('admin.security'));
+                Route::middleware('throttle:10,1')->group(function () use ($name): void {
+                    Route::post('two-factor', [AdminSecurityController::class, 'enable'])->name($name('admin.two-factor.store'));
+                    Route::post('two-factor/confirm', [AdminSecurityController::class, 'confirm'])->name($name('admin.two-factor.confirm'));
+                    Route::delete('two-factor', [AdminSecurityController::class, 'disable'])->name($name('admin.two-factor.destroy'));
+                    Route::post('two-factor/recovery-codes', [AdminSecurityController::class, 'regenerateRecoveryCodes'])->name($name('admin.two-factor.recovery-codes'));
+                });
                 Route::redirect('/', '/admin/tenants');
                 Route::get('tenants', [AdminTenantController::class, 'index'])->name($name('admin.tenants.index'));
                 Route::get('tenants/{tenant}', [AdminTenantController::class, 'show'])->name($name('admin.tenants.show'));

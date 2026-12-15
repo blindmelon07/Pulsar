@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\GovernmentRemittance;
 use App\Services\AttendanceService;
+use App\Services\EmployeeLoanService;
 use App\Services\PayrollService;
 
 beforeEach(function () {
@@ -159,11 +160,12 @@ it('builds the monthly remittance from finalized payrolls and posts the employer
 it('renders the loan pages and keeps them away from cashiers', function () {
     $employee = Employee::factory()->create();
     $loan = grantLoan($employee);
+    app(EmployeeLoanService::class)->repay($loan, ['amount' => '500', 'paid_on' => '2026-12-10', 'notes' => null], $this->manager);
 
     $this->actingAs($this->manager)->get(route('employee-loans.index'))->assertOk()
-        ->assertInertia(fn ($page) => $page->component('employee-loans/index')->where('loans.data.0.balance', '3000.00')->where('outstanding', '3000.00'));
+        ->assertInertia(fn ($page) => $page->component('employee-loans/index')->where('loans.data.0.balance', '2500.00')->where('outstanding', '2500.00'));
     $this->actingAs($this->manager)->get(route('employee-loans.show', $loan))->assertOk()
-        ->assertInertia(fn ($page) => $page->component('employee-loans/show')->where('loan.number', $loan->number));
+        ->assertInertia(fn ($page) => $page->component('employee-loans/show')->where('loan.number', $loan->number)->has('payments', 1));
 
     $cashier = userWithRole(Role::Cashier);
     $this->actingAs($cashier)->get(route('employee-loans.index'))->assertForbidden();

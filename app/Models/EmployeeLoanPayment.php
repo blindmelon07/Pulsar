@@ -59,4 +59,14 @@ class EmployeeLoanPayment extends Model
     {
         return $this->belongsTo(Payslip::class);
     }
+
+    /**
+     * Who recorded a manual repayment.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 }

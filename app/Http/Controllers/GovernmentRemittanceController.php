@@ -77,7 +77,7 @@ class GovernmentRemittanceController extends Controller
             'agency' => ['required', Rule::enum(GovernmentAgency::class)],
             'paid_on' => ['required', 'date'],
             'reference' => ['nullable', 'string', 'max:64'],
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'expense_category_id' => ['nullable', 'integer', Rule::exists('expense_categories', 'id')],
         ]);
 

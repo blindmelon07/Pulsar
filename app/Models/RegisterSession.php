@@ -120,4 +120,12 @@ class RegisterSession extends Model
     {
         return $this->hasMany(RegisterCashMovement::class);
     }
+
+    /**
+     * @return HasMany<RegisterSessionCorrection, $this>
+     */
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(RegisterSessionCorrection::class);
+    }
 }

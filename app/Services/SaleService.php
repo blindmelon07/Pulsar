@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\VoidRequest;
 use App\Models\Warehouse;
 use App\Support\Money;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -50,7 +51,10 @@ class SaleService
      * Cash may exceed what is owed (the excess is change); other methods may not.
      * Anything left unpaid is charged to the customer's account, which walk-in sales cannot do.
      *
-     * @param  array{customer_id?: int|null, agent_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
+     * A sale rung up offline ($data['client_uuid'] and $data['sold_at'] set) already happened: it keeps its device
+     * time, may take stock below zero, and is recorded even if a price change since then leaves a balance.
+     *
+     * @param  array{client_uuid?: string|null, sold_at?: string|null, customer_id?: int|null, agent_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
      *
      * @throws ValidationException
      */
@@ -59,30 +63,32 @@ class SaleService
         $cart = $this->pricing->price($data['items'], $data, trustItemPrices: $quotation !== null);
         $approver = $quotation === null ? $this->discountApprover($cart, $cashier, $data['override'] ?? null) : null;
         $customer = isset($data['customer_id']) ? Customer::query()->find($data['customer_id']) : null;
+        $isOffline = ! empty($data['client_uuid']);
 
         if ($cart['lines'] === []) {
             throw ValidationException::withMessages(['items' => 'Add at least one item.']);
         }
 
-        return DB::transaction(function () use ($data, $cart, $cashier, $warehouse, $session, $quotation, $customer, $approver): Sale {
+        return DB::transaction(function () use ($data, $cart, $cashier, $warehouse, $session, $quotation, $customer, $approver, $isOffline): Sale {
             $priorPayments = $quotation ? $this->sumCents($quotation->payments()->pluck('amount')->all()) : 0;
             $tender = $this->splitTender($data['payments'] ?? [], $cart['amount_due'] - $priorPayments);
             $paid = $priorPayments + $tender['applied'];
             $balance = $cart['amount_due'] - $paid;
 
-            if ($balance > 0) {
+            if ($balance > 0 && ! $isOffline) {
                 $this->ensureCanCharge($customer, $balance);
             }
 
             $sale = Sale::query()->create([
                 'number' => $this->numbers->next('sale'),
+                'client_uuid' => $isOffline ? $data['client_uuid'] : null,
                 'customer_id' => $customer?->id,
                 'warehouse_id' => $warehouse->id,
                 'register_session_id' => $session?->id,
                 'quotation_id' => $quotation?->id,
                 'user_id' => $cashier->id,
                 'agent_id' => $data['agent_id'] ?? null,
-                'sold_at' => now(),
+                'sold_at' => $isOffline && ! empty($data['sold_at']) ? $data['sold_at'] : now(),
                 'status' => SaleStatus::Completed,
                 'reference_number' => $data['reference_number'] ?? null,
                 'subtotal' => Money::fromCents($cart['subtotal']),
@@ -121,14 +127,14 @@ class SaleService
                 ]);
 
                 try {
-                    $this->ledger->record($warehouse, $line['product'], StockMovementType::Sale, $line['base_quantity'], "Sale {$sale->number}", $cashier, $sale, Money::fromCents((int) round($line['unit_cost'] / (float) $line['conversion_factor'])));
+                    $this->ledger->record($warehouse, $line['product'], StockMovementType::Sale, $line['base_quantity'], "Sale {$sale->number}", $cashier, $sale, Money::fromCents((int) round($line['unit_cost'] / (float) $line['conversion_factor'])), allowNegative: $isOffline);
                 } catch (InsufficientStockException $exception) {
                     throw ValidationException::withMessages(["items.{$index}.quantity" => $exception->getMessage()]);
                 }
             }
 
             foreach ($tender['rows'] as $row) {
-                $sale->payments()->create([...$row, 'register_session_id' => $session?->id, 'user_id' => $cashier->id, 'paid_at' => now()]);
+                $sale->payments()->create([...$row, 'register_session_id' => $session?->id, 'user_id' => $cashier->id, 'paid_at' => $sale->sold_at]);
             }
 
             $quotation?->payments()->update(['payable_type' => $sale->getMorphClass(), 'payable_id' => $sale->id]);
@@ -180,48 +186,60 @@ class SaleService
     {
         $this->ensureCompleted($sale);
 
-        return DB::transaction(function () use ($sale, $items, $mode, $reason, $user, $session): SaleReturn {
-            /** @var Collection<int, SaleItem> $saleItems */
-            $saleItems = $sale->items()->with('product')->lockForUpdate()->get()->keyBy('id');
-            ['lines' => $lines, 'total' => $totalCents] = $this->priceReturn($sale, $saleItems, $items);
-
-            $this->ensureRefundable($sale, $mode, $totalCents);
-
-            $return = SaleReturn::query()->create([
-                'number' => $this->numbers->next('sale_return'),
-                'sale_id' => $sale->id,
-                'user_id' => $user->id,
-                'refund_mode' => $mode,
-                'total' => Money::fromCents($totalCents),
-                'reason' => $reason,
-            ]);
-
-            foreach ($lines as $line) {
-                $saleItem = $line['item'];
-                $return->items()->create([
-                    'sale_item_id' => $saleItem->id,
-                    'quantity' => number_format($line['quantity'], 3, '.', ''),
-                    'amount' => Money::fromCents($line['amount']),
-                ]);
-                $saleItem->update(['returned_quantity' => number_format((float) $saleItem->returned_quantity + $line['quantity'], 3, '.', '')]);
-                $this->ledger->record($sale->warehouse, $saleItem->product, StockMovementType::SaleReturn, $line['quantity'] * (float) $saleItem->conversion_factor, "Return {$return->number} for {$sale->number}", $user, $return);
-            }
-
+        return DB::transaction(fn (): SaleReturn => $this->postReturn($sale, $items, $mode, $reason, $user, $session, function (int $total) use ($sale, $mode): array {
+            $this->ensureRefundable($sale, $mode, $total);
             $method = $mode->paymentMethod();
 
-            if ($method !== null && $totalCents > 0) {
-                $sale->payments()->create([
-                    'method' => $method,
-                    'amount' => Money::fromCents(-$totalCents),
-                    'notes' => "Refund for return {$return->number}",
-                    'register_session_id' => $session?->id,
-                    'user_id' => $user->id,
-                    'paid_at' => now(),
-                ]);
+            return $method !== null && $total > 0 ? [['method' => $method, 'amount' => $total]] : [];
+        }));
+    }
+
+    /**
+     * Swap items in one step: take them back from the sale and ring up the replacements as a new sale.
+     *
+     * The returned value first lowers what is still owed on the original sale, then pays for the new sale as
+     * exchange credit. Value left over is refunded with $refundMode; a shortfall is paid with $data['payments']
+     * or, for a customer with an account, charged like any sale.
+     *
+     * @param  list<array{sale_item_id: int, quantity: string|int|float}>  $returnItems
+     * @param  array{agent_id?: int|null, reference_number?: string|null, notes?: string|null, items: list<CartItem>, payments?: list<TenderedPayment>, override?: Override|null}&Adjustments  $data
+     */
+    public function exchange(Sale $sale, array $returnItems, array $data, RefundMode $refundMode, string $reason, User $user, ?RegisterSession $session): SaleReturn
+    {
+        $this->ensureCompleted($sale);
+
+        if ($refundMode->paymentMethod() === null || $refundMode === RefundMode::Exchange) {
+            throw ValidationException::withMessages(['refund_mode' => 'Choose how to refund any amount left over.']);
+        }
+
+        $newSaleDue = $this->pricing->price($data['items'], $data)['amount_due'];
+
+        return DB::transaction(function () use ($sale, $returnItems, $data, $refundMode, $reason, $user, $session, $newSaleDue): SaleReturn {
+            $credit = 0;
+            $return = $this->postReturn($sale, $returnItems, RefundMode::Exchange, $reason, $user, $session, function (int $total) use ($sale, $refundMode, $newSaleDue, &$credit): array {
+                $transferable = $total - min($total, Money::toCents($sale->balance));
+                $credit = min($transferable, $newSaleDue);
+                $leftover = $transferable - $credit;
+
+                return array_values(array_filter([
+                    ['method' => PaymentMethod::Exchange, 'amount' => $credit],
+                    ['method' => $refundMode->paymentMethod(), 'amount' => $leftover],
+                ], fn (array $row): bool => $row['amount'] > 0));
+            });
+
+            $payments = $data['payments'] ?? [];
+            if ($credit > 0) {
+                array_unshift($payments, ['method' => PaymentMethod::Exchange->value, 'amount' => Money::fromCents($credit), 'reference' => $return->number]);
             }
 
-            $sale->update(['returned_total' => Money::fromCents(Money::toCents($sale->returned_total) + $totalCents)]);
-            $this->refreshTotals($sale);
+            $newSale = $this->create([
+                ...$data,
+                'customer_id' => $sale->customer_id,
+                'payments' => $payments,
+                'notes' => trim("Exchange for return {$return->number} of {$sale->number}. ".($data['notes'] ?? '')),
+            ], $user, $sale->warehouse, $session);
+
+            $return->update(['exchange_sale_id' => $newSale->id]);
 
             return $return;
         });
@@ -268,7 +286,8 @@ class SaleService
             foreach ($netByMethod as $method => $net) {
                 if ($net > 0) {
                     $sale->payments()->create([
-                        'method' => $method,
+                        // Exchange credit came from items already back in stock, so it is paid back as cash.
+                        'method' => $method === PaymentMethod::Exchange->value ? PaymentMethod::Cash : $method,
                         'amount' => Money::fromCents(-$net),
                         'notes' => "Refund for void of {$sale->number}",
                         'register_session_id' => $session?->id,
@@ -324,6 +343,58 @@ class SaleService
             'balance' => Money::fromCents(max(0, $owed - $paid)),
             'payment_status' => PaymentStatus::fromAmounts($owed, $paid),
         ]);
+    }
+
+    /**
+     * Post a return inside the caller's transaction. $payouts receives the return's value and gives back the money
+     * paid out for it (method and positive cents), each recorded as a negative payment on the sale.
+     *
+     * @param  list<array{sale_item_id: int, quantity: string|int|float}>  $items
+     * @param  Closure(int): list<array{method: PaymentMethod, amount: int}>  $payouts
+     */
+    private function postReturn(Sale $sale, array $items, RefundMode $mode, string $reason, User $user, ?RegisterSession $session, Closure $payouts): SaleReturn
+    {
+        /** @var Collection<int, SaleItem> $saleItems */
+        $saleItems = $sale->items()->with('product')->lockForUpdate()->get()->keyBy('id');
+        ['lines' => $lines, 'total' => $totalCents] = $this->priceReturn($sale, $saleItems, $items);
+        $rows = $payouts($totalCents);
+
+        $return = SaleReturn::query()->create([
+            'number' => $this->numbers->next('sale_return'),
+            'sale_id' => $sale->id,
+            'user_id' => $user->id,
+            'refund_mode' => $mode,
+            'total' => Money::fromCents($totalCents),
+            'reason' => $reason,
+        ]);
+
+        foreach ($lines as $line) {
+            $saleItem = $line['item'];
+            $return->items()->create([
+                'sale_item_id' => $saleItem->id,
+                'quantity' => number_format($line['quantity'], 3, '.', ''),
+                'amount' => Money::fromCents($line['amount']),
+            ]);
+            $saleItem->update(['returned_quantity' => number_format((float) $saleItem->returned_quantity + $line['quantity'], 3, '.', '')]);
+            $this->ledger->record($sale->warehouse, $saleItem->product, StockMovementType::SaleReturn, $line['quantity'] * (float) $saleItem->conversion_factor, "Return {$return->number} for {$sale->number}", $user, $return);
+        }
+
+        foreach ($rows as $row) {
+            $sale->payments()->create([
+                'method' => $row['method'],
+                'amount' => Money::fromCents(-$row['amount']),
+                'reference' => $row['method'] === PaymentMethod::Exchange ? $return->number : null,
+                'notes' => $row['method'] === PaymentMethod::Exchange ? "Exchange credit from return {$return->number}" : "Refund for return {$return->number}",
+                'register_session_id' => $session?->id,
+                'user_id' => $user->id,
+                'paid_at' => now(),
+            ]);
+        }
+
+        $sale->update(['returned_total' => Money::fromCents(Money::toCents($sale->returned_total) + $totalCents)]);
+        $this->refreshTotals($sale);
+
+        return $return;
     }
 
     /**

@@ -34,7 +34,7 @@ class PosSaleRequest extends FormRequest
             'surcharge' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'withholding_tax' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'payments' => ['array', 'max:5'],
-            'payments.*.method' => ['required', Rule::enum(PaymentMethod::class)],
+            'payments.*.method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'payments.*.amount' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'payments.*.reference' => ['nullable', 'string', 'max:64'],
             'override' => ['nullable', 'array'],

@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\RefundMode;
 use App\Enums\SaleStatus;
 use App\Enums\VoidRequestStatus;
+use App\Models\DateChangeRequest;
 use App\Models\Delivery;
 use App\Models\Payment;
 use App\Models\Sale;
@@ -102,6 +103,10 @@ class SaleController extends Controller
             'returns.items.saleItem.product:id,name',
             'voidRequests.requester:id,name',
             'voidRequests.reviewer:id,name',
+            'dateChangeRequests.requester:id,name',
+            'dateChangeRequests.reviewer:id,name',
+            'returns.exchangeSale:id,number',
+            'exchangeReturn.sale:id,number',
             'deliveries.trip:id,number',
         ]);
 
@@ -136,6 +141,7 @@ class SaleController extends Controller
                 'reason' => $return->reason,
                 'user' => $return->user->name,
                 'created_at' => $return->created_at?->toIso8601String(),
+                'exchange_sale' => $return->exchangeSale?->only(['id', 'number']),
                 'items' => $return->items->map(fn ($item): array => [
                     'name' => $item->saleItem->product->name,
                     'quantity' => (float) $item->quantity,
@@ -153,12 +159,33 @@ class SaleController extends Controller
                 'review_notes' => $request->review_notes,
                 'created_at' => $request->created_at?->toIso8601String(),
             ]),
+            'exchangeOf' => $sale->exchangeReturn === null ? null : [
+                'return_number' => $sale->exchangeReturn->number,
+                'sale_id' => $sale->exchangeReturn->sale->id,
+                'sale_number' => $sale->exchangeReturn->sale->number,
+            ],
+            'dateChangeRequests' => $sale->dateChangeRequests->sortByDesc('id')->values()->map(fn (DateChangeRequest $request): array => [
+                'id' => $request->id,
+                'requested_date' => $request->requested_date->toDateString(),
+                'current_sold_at' => $request->current_sold_at->toIso8601String(),
+                'reason' => $request->reason,
+                'status' => $request->status->value,
+                'status_label' => $request->status->label(),
+                'requested_by' => $request->requester->name,
+                'reviewed_by' => $request->reviewer?->name,
+                'review_notes' => $request->review_notes,
+            ]),
             'can' => [
                 'pay' => $user->can('sales.payments') && ! $sale->isVoided() && (float) $sale->balance > 0,
                 'return' => $user->can('sales.return') && ! $sale->isVoided(),
                 'requestVoid' => $user->can('pos.use') && ! $sale->isVoided()
                     && ! $sale->voidRequests->contains(fn (VoidRequest $request): bool => $request->status === VoidRequestStatus::Pending),
                 'approveVoid' => $user->can('sales.void.approve'),
+                'exchange' => $user->can('sales.return') && ! $sale->isVoided()
+                    && $sale->items->contains(fn (SaleItem $item): bool => $item->returnableQuantity() > 0),
+                'requestDateChange' => ! $sale->isVoided()
+                    && ! $sale->dateChangeRequests->contains(fn (DateChangeRequest $request): bool => $request->status === VoidRequestStatus::Pending),
+                'approveDateChange' => $user->can('sales.date.approve'),
                 'deliver' => $user->can('deliveries.manage') && ! $sale->isVoided() && $sale->customer_id !== null
                     && ! $sale->deliveries->contains(fn (Delivery $delivery): bool => $delivery->status->isOpen())
                     && $sale->items->contains(fn (SaleItem $item): bool => $item->returnableQuantity() > 0),

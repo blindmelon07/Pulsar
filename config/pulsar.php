@@ -235,6 +235,12 @@ return [
             'enterprise' => env('PLAN_PRICE_ENTERPRISE', 3999),
         ],
         'yearly_months_charged' => 10,
+        // Most active user accounts per plan (null = no limit).
+        'user_limits' => [
+            'basic' => 3,
+            'business' => 15,
+            'enterprise' => null,
+        ],
         'trial_days' => 14,
         'grace_days' => 7,
         'warn_days' => 7,

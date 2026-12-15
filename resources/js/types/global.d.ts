@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
         flashDataType: {
             toast?: Toast;
             completedSale?: CompletedSale;
+            recoveryCodes?: string[];
         };
     }
 }

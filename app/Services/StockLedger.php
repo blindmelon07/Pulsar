@@ -31,6 +31,8 @@ class StockLedger
      * For typed movements pass a positive quantity; the direction comes from the type.
      * For CountVariance pass the signed difference (counted minus on hand).
      *
+     * @param  bool  $allowNegative  for goods that already left (e.g. offline sales synced later): record even below zero
+     *
      * @throws InsufficientStockException when the movement would take the balance below zero
      */
     public function record(
@@ -42,10 +44,11 @@ class StockLedger
         ?User $user = null,
         ?Model $reference = null,
         string|int|float|null $unitCost = null,
+        bool $allowNegative = false,
     ): StockMovement {
         $delta = $this->signedQuantity($type, $this->toThousandths($quantity));
 
-        return DB::transaction(function () use ($warehouse, $product, $type, $delta, $notes, $user, $reference, $unitCost): StockMovement {
+        return DB::transaction(function () use ($warehouse, $product, $type, $delta, $notes, $user, $reference, $unitCost, $allowNegative): StockMovement {
             WarehouseStock::query()->firstOrCreate(
                 ['warehouse_id' => $warehouse->id, 'product_id' => $product->id],
                 ['quantity' => 0],
@@ -61,7 +64,7 @@ class StockLedger
             $current = $this->toThousandths($stock->quantity);
             $balance = $current + $delta;
 
-            if ($balance < 0) {
+            if ($balance < 0 && ! $allowNegative) {
                 throw InsufficientStockException::for($product->name, $this->format($current), $this->format(abs($delta)));
             }
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -26,18 +28,20 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate an active user, throttling repeated failures.
+     * Check the email and password of an active user, throttling repeated failures. Does not sign in: the
+     * controller does, after the authenticator code when the user has two-factor sign-in on.
      *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function validateCredentials(): User
     {
         $this->ensureIsNotRateLimited();
 
         $credentials = [...$this->only('email', 'password'), 'is_active' => true];
 
-        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
+        if (! Auth::validate($credentials)) {
             RateLimiter::hit($this->throttleKey());
+            event(new Failed('web', Auth::getLastAttempted(), $credentials));
 
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
@@ -45,6 +49,9 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        /** @var User */
+        return Auth::getLastAttempted();
     }
 
     /**

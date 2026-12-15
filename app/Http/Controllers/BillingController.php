@@ -7,11 +7,13 @@ use App\Enums\Plan;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
 use App\Services\PayMongo;
+use App\Services\PlanLimits;
 use App\Services\SubscriptionBilling;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -22,7 +24,7 @@ use Throwable;
  */
 class BillingController extends Controller
 {
-    public function index(PayMongo $payMongo): Response
+    public function index(PayMongo $payMongo, PlanLimits $limits): Response
     {
         $tenant = $this->tenant();
 
@@ -30,7 +32,8 @@ class BillingController extends Controller
             'subscription' => $tenant->subscriptionSummary(),
             'paidPlan' => $tenant->plan?->value,
             'plans' => Plan::options(),
-            'modules' => collect(Module::cases())->mapWithKeys(fn (Module $module): array => [$module->value => $module->label()]),
+            'limits' => $limits->summary(),
+            'moduleLabels' => collect(Module::cases())->mapWithKeys(fn (Module $module): array => [$module->value => $module->label()]),
             'onlinePayments' => $payMongo->isConfigured(),
             'graceDays' => (int) config('pulsar.billing.grace_days'),
             'payments' => $tenant->subscriptionPayments()
@@ -52,12 +55,17 @@ class BillingController extends Controller
         ]);
     }
 
-    public function checkout(Request $request, SubscriptionBilling $billing, PayMongo $payMongo): HttpResponse
+    public function checkout(Request $request, SubscriptionBilling $billing, PayMongo $payMongo, PlanLimits $limits): HttpResponse
     {
         $validated = $request->validate([
             'plan' => ['required', Rule::enum(Plan::class)],
             'months' => ['required', 'integer', Rule::in([1, 12])],
         ]);
+
+        $problems = $limits->problemsFor(Plan::from($validated['plan']));
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['plan' => implode(' ', $problems)]);
+        }
 
         if (! $payMongo->isConfigured()) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'Online payment is not set up yet. Please contact support to pay.']);

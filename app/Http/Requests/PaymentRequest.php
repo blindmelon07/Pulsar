@@ -20,7 +20,7 @@ class PaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'reference' => [Rule::requiredIf(fn (): bool => $this->input('method') !== PaymentMethod::Cash->value), 'nullable', 'string', 'max:64'],
         ];

@@ -53,6 +53,16 @@ enum Plan: string
     }
 
     /**
+     * Most active user accounts allowed, or null for no limit.
+     */
+    public function userLimit(): ?int
+    {
+        $limit = config("pulsar.billing.user_limits.{$this->value}");
+
+        return $limit === null ? null : (int) $limit;
+    }
+
+    /**
      * The plan new businesses try for free.
      */
     public static function trial(): self
@@ -76,7 +86,7 @@ enum Plan: string
     }
 
     /**
-     * @return list<array{value: string, label: string, description: string, monthly_price: string, yearly_price: string, modules: list<string>, warehouse_limit: int|null}>
+     * @return list<array{value: string, label: string, description: string, monthly_price: string, yearly_price: string, modules: list<string>, warehouse_limit: int|null, user_limit: int|null}>
      */
     public static function options(): array
     {
@@ -88,6 +98,7 @@ enum Plan: string
             'yearly_price' => Money::fromCents($plan->priceInCents(12)),
             'modules' => array_map(fn (Module $module): string => $module->value, $plan->modules()),
             'warehouse_limit' => $plan->warehouseLimit(),
+            'user_limit' => $plan->userLimit(),
         ], self::cases());
     }
 }

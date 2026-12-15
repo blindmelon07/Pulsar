@@ -200,7 +200,7 @@ class PayrollRunController extends Controller
     {
         $validated = $request->validate([
             'expense_category_id' => ['required', 'integer', Rule::exists('expense_categories', 'id')],
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'reference' => ['nullable', 'string', 'max:64'],
         ], [], ['expense_category_id' => 'expense category']);
 

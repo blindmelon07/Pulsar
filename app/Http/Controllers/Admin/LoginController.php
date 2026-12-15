@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SuperAdmin;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,17 +22,29 @@ class LoginController extends Controller
         return Inertia::render('central/admin-login');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::guard('super_admin')->attempt($credentials, $request->boolean('remember'))) {
+        $guard = Auth::guard('super_admin');
+
+        if (! $guard->validate($credentials)) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 
+        /** @var SuperAdmin $superAdmin */
+        $superAdmin = $guard->getLastAttempted();
+
+        if ($superAdmin->hasTwoFactorEnabled()) {
+            $twoFactor->rememberPendingLogin('super_admin', $superAdmin, $request->boolean('remember'));
+
+            return redirect()->route('admin.two-factor.challenge');
+        }
+
+        $guard->login($superAdmin, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('admin.tenants.index', absolute: false));

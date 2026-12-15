@@ -1,8 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LogOut } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Toaster } from '@/components/toaster';
-import { logout } from '@/routes/admin';
+import { logout, security } from '@/routes/admin';
 import { index as tenantsIndex } from '@/routes/admin/tenants';
 
 /**
@@ -39,6 +39,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     <span className="hidden text-sm text-slate-400 sm:inline">
                         {superAdmin?.name}
                     </span>
+                    <Link
+                        href={security.url()}
+                        aria-label="Security"
+                        title="Security"
+                        className="rounded-md p-1.5 text-slate-400 hover:bg-sidebar-hover hover:text-white"
+                    >
+                        <ShieldCheck className="size-4" />
+                    </Link>
                     <Link
                         href={logout.url()}
                         method="post"

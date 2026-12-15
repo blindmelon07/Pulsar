@@ -4,7 +4,9 @@ use App\Enums\Plan;
 use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\Warehouse;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->admin = userWithRole(Role::Admin);
@@ -53,6 +55,48 @@ it('limits the Basic plan to one active warehouse', function () {
     $this->actingAs($this->admin)->post(route('warehouses.store'), ['code' => 'WH-2', 'name' => 'Second', 'type' => 'branch', 'is_active' => true])
         ->assertSessionHasNoErrors();
     expect(Warehouse::query()->count())->toBe(2);
+});
+
+it('limits active users per plan, including reactivating an account', function () {
+    config(['pulsar.billing.user_limits.basic' => 2]);
+    updateTestTenant(['plan' => Plan::Basic, 'paid_until' => now()->addMonth()]);
+    $inactive = User::factory()->create(['is_active' => false]);
+    User::factory()->create();
+    $newUser = fn (string $email): array => [
+        'name' => 'New User', 'email' => $email, 'password' => 'secret-password', 'password_confirmation' => 'secret-password',
+        'is_active' => true, 'roles' => ['cashier'],
+    ];
+
+    $this->actingAs($this->admin)->post(route('users.store'), $newUser('one@example.com'))
+        ->assertSessionHas('inertia.flash_data.toast.type', 'error');
+    $this->actingAs($this->admin)->put(route('users.update', $inactive), ['name' => $inactive->name, 'email' => $inactive->email, 'is_active' => true, 'roles' => []]);
+    expect(User::query()->where('email', 'one@example.com')->exists())->toBeFalse()
+        ->and($inactive->refresh()->is_active)->toBeFalse();
+
+    $this->actingAs($this->admin)->post(route('users.store'), [...$newUser('two@example.com'), 'is_active' => false])
+        ->assertRedirect(route('users.index'));
+
+    updateTestTenant(['plan' => Plan::Enterprise]);
+    $this->actingAs($this->admin)->post(route('users.store'), $newUser('three@example.com'))->assertRedirect(route('users.index'));
+    expect(User::query()->where('email', 'three@example.com')->value('is_active'))->toBeTrue();
+});
+
+it('shows usage on the billing page and refuses to sell a plan the business has outgrown', function () {
+    config(['services.paymongo.secret_key' => 'sk_test_123']);
+    Http::fake();
+    Warehouse::factory()->count(2)->create();
+
+    $this->actingAs($this->admin)->get(route('billing.index'))->assertInertia(fn ($page) => $page
+        ->where('modules', fn ($modules) => $modules->keys()->first() === 0)
+        ->where('moduleLabels.purchasing', 'Purchasing and suppliers')
+        ->where('limits.usage.warehouses', 2)
+        ->where('limits.limits.warehouses', null)
+        ->where('limits.problems.business', [])
+        ->where('limits.problems.basic', ['You have 2 active warehouses; the Basic plan allows 1. Deactivate 1 first.']));
+
+    $this->actingAs($this->admin)->post(route('billing.checkout'), ['plan' => 'basic', 'months' => 1])
+        ->assertSessionHasErrors(['plan' => 'You have 2 active warehouses; the Basic plan allows 1. Deactivate 1 first.']);
+    Http::assertNothingSent();
 });
 
 it('gives full use during the trial and grace period, then turns read-only except billing', function () {

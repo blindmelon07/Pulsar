@@ -1,9 +1,11 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Checkbox, Input } from '@/components/ui/input';
 import { Toaster } from '@/components/toaster';
+import { clearPosCache } from '@/lib/offline-pos';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -14,6 +16,8 @@ export default function Login({ email }: { email: string }) {
         password: '',
         remember: false,
     });
+
+    useEffect(() => clearPosCache(), []);
 
     function submit(event: FormEvent) {
         event.preventDefault();

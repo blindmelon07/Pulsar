@@ -13,6 +13,8 @@ type ProductSearchProps = {
     onPick: (product: LookupProduct, productUnitId: number | null) => void;
     inputRef?: RefObject<HTMLInputElement | null>;
     autoFocus?: boolean;
+    /** Used when offline or when the online lookup cannot be reached (the POS's saved catalog). */
+    fallbackSearch?: (term: string) => Promise<LookupProduct[]>;
 };
 
 /**
@@ -23,6 +25,7 @@ export function ProductSearch({
     onPick,
     inputRef,
     autoFocus,
+    fallbackSearch,
 }: ProductSearchProps) {
     const http = useHttp<Record<string, never>, LookupProduct[]>({});
     const [search, setSearch] = useState('');
@@ -48,7 +51,21 @@ export function ProductSearch({
             query.warehouse = warehouseId;
         }
 
-        const found = await http.get(lookupProducts.url({ query }));
+        let found: LookupProduct[];
+
+        if (fallbackSearch && !navigator.onLine) {
+            found = await fallbackSearch(term);
+        } else {
+            try {
+                found = await http.get(lookupProducts.url({ query }));
+            } catch (error) {
+                if (!fallbackSearch) {
+                    throw error;
+                }
+
+                found = await fallbackSearch(term);
+            }
+        }
 
         if (requestId === latestRequest.current) {
             setResults(found);

@@ -23,7 +23,7 @@ class FieldCollectionRequest extends FormRequest
         $isCheque = $this->input('method') === PaymentMethod::Cheque->value;
 
         return [
-            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Card])],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Card, PaymentMethod::Exchange])],
             'reference' => ['nullable', 'string', 'max:64'],
             'or_number' => ['required', 'string', 'max:32'],
             'allocations' => ['required', 'array', 'min:1'],

@@ -26,7 +26,7 @@ class ExpenseRequest extends FormRequest
             'payee' => ['nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:99999999'],
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'method' => ['required', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'reference' => ['nullable', 'string', 'max:64'],
             'from_register' => ['boolean'],
         ];

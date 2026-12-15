@@ -13,6 +13,8 @@ enum PaymentMethod: string
     case Card = 'card';
     case BankTransfer = 'bank_transfer';
     case Cheque = 'cheque';
+    /** Value of returned items carried from the original sale to the replacement sale of an exchange. Internal only. */
+    case Exchange = 'exchange';
 
     public function label(): string
     {
@@ -22,6 +24,7 @@ enum PaymentMethod: string
             self::Card => 'Card',
             self::BankTransfer => 'Bank transfer',
             self::Cheque => 'Cheque',
+            self::Exchange => 'Exchange credit',
         };
     }
 
@@ -30,6 +33,19 @@ enum PaymentMethod: string
      */
     public function requiresReference(): bool
     {
-        return $this !== self::Cash;
+        return $this !== self::Cash && $this !== self::Exchange;
+    }
+
+    /**
+     * Methods people can pick; exchange credit is only ever posted by an exchange.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function options(): array
+    {
+        return array_values(array_filter(
+            array_map(fn (self $case): array => ['value' => $case->value, 'label' => $case->label()], self::cases()),
+            fn (array $option): bool => $option['value'] !== self::Exchange->value,
+        ));
     }
 }

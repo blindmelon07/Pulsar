@@ -24,4 +24,13 @@ export type PlanOption = {
     yearly_price: string;
     modules: string[];
     warehouse_limit: number | null;
+    user_limit: number | null;
+};
+
+export type PlanLimitKey = 'users' | 'warehouses';
+
+export type PlanLimits = {
+    usage: Record<PlanLimitKey, number>;
+    limits: Record<PlanLimitKey, number | null>;
+    problems: Record<string, string[]>;
 };

@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Models\CashRegister;
 use App\Models\RegisterCashMovement;
 use App\Models\RegisterSession;
+use App\Models\RegisterSessionCorrection;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -78,15 +79,7 @@ class RegisterSessionService
     {
         $this->ensureOpen($session);
 
-        $counted = 0;
-        $cleanBreakdown = [];
-
-        foreach (config('pulsar.denominations') as $denomination) {
-            $key = (string) $denomination;
-            $count = max(0, (int) ($breakdown[$key] ?? 0));
-            $cleanBreakdown[$key] = $count;
-            $counted += Money::toCents($denomination) * $count;
-        }
+        ['counted' => $counted, 'breakdown' => $cleanBreakdown] = $this->countCash($breakdown);
 
         $expected = $this->expectedCashCents($session);
 
@@ -101,6 +94,44 @@ class RegisterSessionService
         ]);
 
         return $session;
+    }
+
+    /**
+     * Replace the cash count of a closed session (e.g. a miscounted bundle found later), keeping the old count.
+     *
+     * @param  array<string, int|string>  $breakdown  count of each bill/coin, keyed by denomination
+     */
+    public function correct(RegisterSession $session, User $user, array $breakdown, string $reason): RegisterSessionCorrection
+    {
+        if ($session->isOpen()) {
+            throw ValidationException::withMessages(['session' => 'Close the session before correcting its count.']);
+        }
+
+        ['counted' => $counted, 'breakdown' => $cleanBreakdown] = $this->countCash($breakdown);
+        $previous = Money::toCents((string) $session->counted_cash);
+
+        if ($counted === $previous && $cleanBreakdown === $session->cash_breakdown) {
+            throw ValidationException::withMessages(['breakdown' => 'The new count is the same as the current one.']);
+        }
+
+        return DB::transaction(function () use ($session, $user, $cleanBreakdown, $counted, $previous, $reason): RegisterSessionCorrection {
+            $correction = $session->corrections()->create([
+                'user_id' => $user->id,
+                'previous_counted_cash' => Money::fromCents($previous),
+                'counted_cash' => Money::fromCents($counted),
+                'previous_breakdown' => $session->cash_breakdown,
+                'cash_breakdown' => $cleanBreakdown,
+                'reason' => $reason,
+            ]);
+
+            $session->update([
+                'counted_cash' => Money::fromCents($counted),
+                'variance' => Money::fromCents($counted - Money::toCents((string) $session->expected_cash)),
+                'cash_breakdown' => $cleanBreakdown,
+            ]);
+
+            return $correction;
+        });
     }
 
     /**
@@ -145,6 +176,25 @@ class RegisterSessionService
     public function expectedCashCents(RegisterSession $session): int
     {
         return Money::toCents($this->summary($session)['expected_cash']);
+    }
+
+    /**
+     * @param  array<string, int|string>  $breakdown
+     * @return array{counted: int, breakdown: array<string, int>}
+     */
+    private function countCash(array $breakdown): array
+    {
+        $counted = 0;
+        $cleanBreakdown = [];
+
+        foreach (config('pulsar.denominations') as $denomination) {
+            $key = (string) $denomination;
+            $count = max(0, (int) ($breakdown[$key] ?? 0));
+            $cleanBreakdown[$key] = $count;
+            $counted += Money::toCents($denomination) * $count;
+        }
+
+        return ['counted' => $counted, 'breakdown' => $cleanBreakdown];
     }
 
     private function ensureOpen(RegisterSession $session): void

@@ -10,6 +10,7 @@ use App\Models\CashRegister;
 use App\Models\Category;
 use App\Models\Cheque;
 use App\Models\Customer;
+use App\Models\DateChangeRequest;
 use App\Models\Delivery;
 use App\Models\DeliveryRoute;
 use App\Models\Employee;
@@ -32,6 +33,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Quotation;
 use App\Models\RegisterCashMovement;
 use App\Models\RegisterSession;
+use App\Models\RegisterSessionCorrection;
 use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\SaleReturn;
@@ -133,6 +135,8 @@ class AppServiceProvider extends ServiceProvider
             'delivery' => Delivery::class,
             'payment' => Payment::class,
             'void_request' => VoidRequest::class,
+            'date_change_request' => DateChangeRequest::class,
+            'register_session_correction' => RegisterSessionCorrection::class,
             'product' => Product::class,
             'product_unit' => ProductUnit::class,
             'category' => Category::class,

@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -6,12 +6,14 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Checkbox, Input } from '@/components/ui/input';
 import { index, store, update } from '@/routes/users';
+import { destroy as resetTwoFactor } from '@/routes/users/two-factor';
 
 type EditableUser = {
     id: number;
     name: string;
     email: string;
     is_active: boolean;
+    two_factor_enabled: boolean;
     roles: string[];
 };
 
@@ -172,6 +174,32 @@ export default function UserForm({
                                 </p>
                             )}
                         </div>
+                        {user?.two_factor_enabled && (
+                            <div className="flex flex-col gap-2 border-t border-slate-100 pt-4 text-sm">
+                                <p className="text-slate-600">
+                                    Two-factor sign-in is on.
+                                </p>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="self-start"
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                `Turn off two-factor sign-in for ${user.name}? Do this only if they lost their phone and recovery codes.`,
+                                            )
+                                        ) {
+                                            router.delete(
+                                                resetTwoFactor.url(user.id),
+                                                { preserveScroll: true },
+                                            );
+                                        }
+                                    }}
+                                >
+                                    Turn off two-factor
+                                </Button>
+                            </div>
+                        )}
                         <Button type="submit" disabled={processing}>
                             {user ? 'Save changes' : 'Create user'}
                         </Button>

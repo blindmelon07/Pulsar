@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -11,6 +11,8 @@ import { formatDateTime, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { checkout } from '@/routes/billing';
 import type {
+    PlanLimitKey,
+    PlanLimits,
     PlanOption,
     Subscription,
     SubscriptionStatus,
@@ -32,7 +34,8 @@ type Props = {
     subscription: Subscription;
     paidPlan: string | null;
     plans: PlanOption[];
-    modules: Record<string, string>;
+    limits: PlanLimits;
+    moduleLabels: Record<string, string>;
     onlinePayments: boolean;
     graceDays: number;
     payments: Payment[];
@@ -55,17 +58,32 @@ const alwaysIncluded = [
     'Users, roles and company settings',
 ];
 
+const limitLabels: Record<PlanLimitKey, string> = {
+    users: 'Active users',
+    warehouses: 'Active warehouses',
+};
+
+function limitText(limit: number | null, singular: string): string {
+    if (limit === null) {
+        return `Unlimited ${singular}s`;
+    }
+
+    return limit === 1 ? `One ${singular}` : `Up to ${limit} ${singular}s`;
+}
+
 export default function BillingIndex({
     subscription,
     paidPlan,
     plans,
-    modules,
+    limits,
+    moduleLabels,
     onlinePayments,
     graceDays,
     payments,
 }: Props) {
     const [months, setMonths] = useState<1 | 12>(1);
     const [processingPlan, setProcessingPlan] = useState<string | null>(null);
+    const errors = usePage().props.errors as Record<string, string>;
 
     function pay(plan: string) {
         setProcessingPlan(plan);
@@ -118,6 +136,33 @@ export default function BillingIndex({
                                 )}
                         </p>
                     </div>
+                    {(Object.keys(limitLabels) as PlanLimitKey[]).map((key) => {
+                        const limit = limits.limits[key];
+                        const used = limits.usage[key];
+
+                        return (
+                            <div key={key}>
+                                <p className="text-xs text-slate-500 uppercase">
+                                    {limitLabels[key]}
+                                </p>
+                                <p
+                                    className={cn(
+                                        'font-medium',
+                                        limit !== null && used > limit
+                                            ? 'text-red-600'
+                                            : 'text-slate-900',
+                                    )}
+                                >
+                                    {used}
+                                    <span className="text-sm font-normal text-slate-500">
+                                        {limit === null
+                                            ? ' (no limit)'
+                                            : ` of ${limit}`}
+                                    </span>
+                                </p>
+                            </div>
+                        );
+                    })}
                     <p className="basis-full text-sm text-slate-500">
                         Paying adds time after your current trial or paid
                         period, so paying early never loses days. A new plan
@@ -156,6 +201,12 @@ export default function BillingIndex({
                 </div>
             </div>
 
+            {errors.plan && (
+                <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {errors.plan}
+                </p>
+            )}
+
             {!onlinePayments && (
                 <p className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     Online payment is not set up yet. Please contact support to
@@ -168,6 +219,7 @@ export default function BillingIndex({
                     const isCurrent =
                         plan.value === paidPlan &&
                         subscription.status === 'active';
+                    const problems = limits.problems[plan.value] ?? [];
 
                     return (
                         <Card
@@ -208,7 +260,7 @@ export default function BillingIndex({
                                     {[
                                         ...alwaysIncluded,
                                         ...plan.modules.map(
-                                            (module) => modules[module],
+                                            (module) => moduleLabels[module],
                                         ),
                                     ].map((feature) => (
                                         <li
@@ -219,16 +271,28 @@ export default function BillingIndex({
                                             {feature}
                                         </li>
                                     ))}
-                                    {plan.warehouse_limit !== null && (
-                                        <li className="pl-6 text-slate-500">
-                                            One warehouse
-                                        </li>
-                                    )}
+                                    <li className="pl-6 text-slate-500">
+                                        {limitText(plan.user_limit, 'user')}
+                                    </li>
+                                    <li className="pl-6 text-slate-500">
+                                        {limitText(
+                                            plan.warehouse_limit,
+                                            'warehouse',
+                                        )}
+                                    </li>
                                 </ul>
+                                {problems.length > 0 && (
+                                    <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                                        {problems.map((problem) => (
+                                            <p key={problem}>{problem}</p>
+                                        ))}
+                                    </div>
+                                )}
                                 <Button
                                     onClick={() => pay(plan.value)}
                                     disabled={
                                         !onlinePayments ||
+                                        problems.length > 0 ||
                                         processingPlan !== null
                                     }
                                 >

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use App\Services\DashboardAlerts;
+use App\Services\SetupChecklist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -17,7 +18,7 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, DashboardAlerts $alerts): Response
+    public function __invoke(Request $request, DashboardAlerts $alerts, SetupChecklist $checklist): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -32,6 +33,7 @@ class DashboardController extends Controller
                     ->join('products', 'products.id', '=', 'warehouse_stocks.product_id')
                     ->sum(DB::raw('warehouse_stocks.quantity * products.cost')),
             ],
+            'setup' => $checklist->for($user),
             'alerts' => Inertia::defer(fn () => $alerts->for($user)),
             'lowStock' => Inertia::defer(fn () => $this->lowStockProducts()),
             'recentMovements' => Inertia::defer(fn () => StockMovement::query()

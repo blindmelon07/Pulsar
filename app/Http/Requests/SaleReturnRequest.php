@@ -17,7 +17,7 @@ class SaleReturnRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'refund_mode' => ['required', Rule::enum(RefundMode::class)],
+            'refund_mode' => ['required', Rule::enum(RefundMode::class)->except([RefundMode::Exchange])],
             'reason' => ['required', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.sale_item_id' => ['required', 'integer', 'distinct'],

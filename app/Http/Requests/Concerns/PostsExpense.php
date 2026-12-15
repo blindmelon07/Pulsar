@@ -18,7 +18,7 @@ trait PostsExpense
         return [
             'post_expense' => ['boolean'],
             'expense_category_id' => ['nullable', 'required_if_accepted:post_expense', 'integer', Rule::exists('expense_categories', 'id')],
-            'method' => ['nullable', 'required_if_accepted:post_expense', Rule::enum(PaymentMethod::class)],
+            'method' => ['nullable', 'required_if_accepted:post_expense', Rule::enum(PaymentMethod::class)->except([PaymentMethod::Exchange])],
             'reference' => ['nullable', 'string', 'max:64'],
         ];
     }

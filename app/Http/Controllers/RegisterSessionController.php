@@ -7,6 +7,7 @@ use App\Http\Requests\CloseSessionRequest;
 use App\Models\CashRegister;
 use App\Models\RegisterCashMovement;
 use App\Models\RegisterSession;
+use App\Models\RegisterSessionCorrection;
 use App\Models\User;
 use App\Services\RegisterSessionService;
 use Illuminate\Http\RedirectResponse;
@@ -96,6 +97,15 @@ class RegisterSessionController extends Controller
                 'user' => $movement->user->name,
                 'created_at' => $movement->created_at?->toIso8601String(),
             ]),
+            'corrections' => $session->corrections()->with('user:id,name')->latest('id')->get()->map(fn (RegisterSessionCorrection $correction): array => [
+                'id' => $correction->id,
+                'previous_counted_cash' => $correction->previous_counted_cash,
+                'counted_cash' => $correction->counted_cash,
+                'reason' => $correction->reason,
+                'user' => $correction->user->name,
+                'created_at' => $correction->created_at?->toIso8601String(),
+            ]),
+            'canCorrect' => ! $session->isOpen() && $request->user()?->can('registers.manage') === true,
             'denominations' => config('pulsar.denominations'),
             'movementTypes' => CashMovementType::options(),
         ]);
@@ -116,6 +126,28 @@ class RegisterSessionController extends Controller
         ]);
 
         return redirect()->route('register-sessions.show', $session);
+    }
+
+    /**
+     * Recount a closed session's cash; the variance is worked out again against the expected cash.
+     */
+    public function correct(Request $request, RegisterSession $session): RedirectResponse
+    {
+        $validated = $request->validate([
+            'breakdown' => ['present', 'array'],
+            'breakdown.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        /** @var array<string, int|string> $breakdown */
+        $breakdown = $validated['breakdown'];
+        $this->sessions->correct($session, $user, $breakdown, $validated['reason']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cash count corrected. New variance: '.number_format((float) $session->variance, 2).'.']);
+
+        return back();
     }
 
     public function storeMovement(Request $request, RegisterSession $session): RedirectResponse

@@ -5,6 +5,7 @@ import {
     Ban,
     Boxes,
     Building2,
+    CalendarClock,
     ClipboardList,
     Clock,
     FileText,
@@ -60,6 +61,7 @@ import { cn } from '@/lib/utils';
 import { index as categoriesIndex } from '@/routes/categories';
 import { index as customersIndex } from '@/routes/customers';
 import { dashboard, logout } from '@/routes';
+import { security as accountSecurity } from '@/routes/account';
 import { index as posIndex } from '@/routes/pos';
 import { index as productsIndex } from '@/routes/products';
 import { index as quotationsIndex } from '@/routes/quotations';
@@ -67,6 +69,7 @@ import { index as registerSessionsIndex } from '@/routes/register-sessions';
 import { index as registersIndex } from '@/routes/registers';
 import { index as salesIndex } from '@/routes/sales';
 import { index as voidRequestsIndex } from '@/routes/void-requests';
+import { index as dateChangeRequestsIndex } from '@/routes/date-change-requests';
 import { index as rolesIndex } from '@/routes/roles';
 import { index as stockIndex } from '@/routes/stock';
 import { create as stockAdjustCreate } from '@/routes/stock-adjustments';
@@ -166,6 +169,12 @@ const sections: NavSection[] = [
                 href: voidRequestsIndex.url(),
                 icon: Ban,
                 permission: 'sales.void.approve',
+            },
+            {
+                label: 'Date changes',
+                href: dateChangeRequestsIndex.url(),
+                icon: CalendarClock,
+                permission: 'sales.date.approve',
             },
             {
                 label: 'Register sessions',
@@ -538,6 +547,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                             {auth.roles.join(', ') || 'No role'}
                         </p>
                     </div>
+                    <Link
+                        href={accountSecurity.url()}
+                        aria-label="Security"
+                        title="Security"
+                        className="rounded-md p-1.5 text-slate-400 hover:bg-sidebar-hover hover:text-white"
+                    >
+                        <ShieldCheck className="size-4" />
+                    </Link>
                     <Link
                         href={logout.url()}
                         method="post"
