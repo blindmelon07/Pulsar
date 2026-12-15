@@ -68,6 +68,13 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Scheduled tasks (nightly backups at 01:30, subscription reminders at 08:00) run on the businesses' clock,
+    | not the server's UTC clock, so backups happen overnight in the Philippines.
+    */
+
+    'schedule_timezone' => env('SCHEDULE_TIMEZONE', 'Asia/Manila'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

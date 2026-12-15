@@ -25,6 +25,7 @@ use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GovernmentRemittanceController;
 use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LookupController;
@@ -83,7 +84,7 @@ Route::middleware([
     PreventAccessFromCentralDomains::class,
     EnforceSubscription::class,
 ])->group(function () {
-    Route::redirect('/', '/dashboard')->name('home');
+    Route::get('/', HomeController::class)->name('home');
 
     Route::middleware('guest')->group(function () {
         Route::get('login', [LoginController::class, 'create'])->name('login');

@@ -1,7 +1,7 @@
 <?php
 
-test('the home page sends visitors to the dashboard', function () {
+test('the home page sends visitors to sign in', function () {
     $response = $this->get(route('home'));
 
-    $response->assertRedirect('/dashboard');
+    $response->assertRedirect(route('login'));
 });

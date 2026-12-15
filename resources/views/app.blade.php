@@ -8,6 +8,15 @@
         <link rel="icon" href="/images/pulsar-mark.png" type="image/png">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+        @if (tenancy()->initialized)
+            <link rel="manifest" href="/manifest.json">
+            <meta name="theme-color" content="#0f172a">
+            <meta name="mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-status-bar-style" content="default">
+            <meta name="apple-mobile-web-app-title" content="Pulsar POS">
+        @endif
+
         @fonts
 
         @viteReactRefresh

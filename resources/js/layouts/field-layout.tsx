@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ChevronLeft, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { InstallAppButton } from '@/components/install-app-button';
 import { Toaster } from '@/components/toaster';
 import { logout } from '@/routes';
 import { home } from '@/routes/field';
@@ -45,6 +46,7 @@ export function FieldLayout({
                 <span className="hidden text-xs text-slate-400 sm:inline">
                     {auth.user?.name}
                 </span>
+                <InstallAppButton variant="icon" />
                 <Link
                     href={logout.url()}
                     method="post"

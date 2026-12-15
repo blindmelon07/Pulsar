@@ -54,6 +54,7 @@ import {
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { SubscriptionBanner } from '@/components/billing/subscription-banner';
+import { InstallAppButton } from '@/components/install-app-button';
 import { Toaster } from '@/components/toaster';
 import { useCan } from '@/hooks/use-can';
 import { useModule } from '@/hooks/use-module';
@@ -535,6 +536,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 ))}
             </nav>
             <div className="border-t border-white/10 p-3">
+                <InstallAppButton />
                 <div className="flex items-center gap-3 rounded-lg px-3 py-2">
                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-white">
                         <UserCog className="size-4" />
