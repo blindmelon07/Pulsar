@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\WarehouseType;
 use App\Http\Requests\WarehouseRequest;
+use App\Models\Tenant;
 use App\Models\Vehicle;
 use App\Models\Warehouse;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,10 @@ class WarehouseController extends Controller
 
     public function store(WarehouseRequest $request): RedirectResponse
     {
+        if ($request->boolean('is_active', true) && $this->warehouseLimitReached()) {
+            return $this->refuseOverLimit();
+        }
+
         $warehouse = Warehouse::query()->create($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Warehouse {$warehouse->name} created."]);
@@ -64,10 +69,35 @@ class WarehouseController extends Controller
 
     public function update(WarehouseRequest $request, Warehouse $warehouse): RedirectResponse
     {
+        if (! $warehouse->is_active && $request->boolean('is_active') && $this->warehouseLimitReached()) {
+            return $this->refuseOverLimit();
+        }
+
         $warehouse->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Warehouse updated.']);
 
         return redirect()->route('warehouses.index');
+    }
+
+    /**
+     * Plans without the warehousing module allow a single active warehouse.
+     */
+    private function warehouseLimitReached(): bool
+    {
+        /** @var Tenant $tenant */
+        $tenant = tenant();
+        $limit = $tenant->currentPlan()->warehouseLimit();
+
+        return $limit !== null && Warehouse::query()->where('is_active', true)->count() >= $limit;
+    }
+
+    private function refuseOverLimit(): RedirectResponse
+    {
+        /** @var Tenant $tenant */
+        $tenant = tenant();
+        Inertia::flash('toast', ['type' => 'error', 'message' => "Your {$tenant->currentPlan()->label()} plan includes one warehouse. Upgrade to the Business plan for more."]);
+
+        return back();
     }
 }

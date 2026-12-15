@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { Subscription } from '@/types/billing';
 import type { Toast } from '@/types/models';
 import type { CompletedSale } from '@/types/sales';
 
@@ -14,6 +15,9 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             tenant: { id: string; name: string } | null;
+            subscription: Subscription | null;
+            modules: string[];
+            superAdmin: { id: number; name: string; email: string } | null;
             [key: string]: unknown;
         };
         flashDataType: {

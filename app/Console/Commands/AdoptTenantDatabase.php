@@ -37,6 +37,7 @@ class AdoptTenantDatabase extends Command
             'id' => $id,
             'name' => $this->option('name') ?: ucfirst($id),
             'owner_email' => $this->option('email') ?: '',
+            'trial_ends_at' => now()->addDays((int) config('pulsar.billing.trial_days')),
             'tenancy_db_name' => $database,
         ]));
         $tenant->domains()->create(['domain' => $id]);

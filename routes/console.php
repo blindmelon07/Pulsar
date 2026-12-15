@@ -12,3 +12,7 @@ Artisan::command('inspire', function () {
 Schedule::command('tenants:run model:prune', ['--option' => ['model='.AuditLog::class]])
     ->daily()
     ->description('Prune old audit log entries in every business database');
+
+Schedule::command('pulsar:subscription-reminders')
+    ->dailyAt('08:00')
+    ->description('Email business owners about trials and subscriptions that are ending or have ended');

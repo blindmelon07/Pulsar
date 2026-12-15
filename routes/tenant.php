@@ -4,6 +4,8 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ChequeController;
@@ -53,6 +55,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\VehicleMaintenanceController;
 use App\Http\Controllers\VoidRequestController;
 use App\Http\Controllers\WarehouseController;
+use App\Http\Middleware\EnforceSubscription;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyBySubdomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -71,12 +74,17 @@ Route::middleware([
     'web',
     InitializeTenancyBySubdomain::class,
     PreventAccessFromCentralDomains::class,
+    EnforceSubscription::class,
 ])->group(function () {
     Route::redirect('/', '/dashboard')->name('home');
 
     Route::middleware('guest')->group(function () {
         Route::get('login', [LoginController::class, 'create'])->name('login');
         Route::post('login', [LoginController::class, 'store'])->name('login.store');
+        Route::get('forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
+        Route::post('forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:6,1')->name('password.email');
+        Route::get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+        Route::post('reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:6,1')->name('password.store');
     });
 
     Route::middleware('auth')->group(function () {
@@ -327,6 +335,12 @@ Route::middleware([
 
         Route::get('audit-log', [AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit-log.index');
         Route::get('company-logo', [CompanySettingsController::class, 'logo'])->name('company-logo');
+
+        Route::middleware('can:billing.manage')->group(function () {
+            Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
+            Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+            Route::get('billing/payments/{payment}/return', [BillingController::class, 'return'])->whereNumber('payment')->name('billing.return');
+        });
 
         Route::middleware('can:settings.manage')->group(function () {
             Route::get('settings/company', [CompanySettingsController::class, 'edit'])->name('settings.company.edit');

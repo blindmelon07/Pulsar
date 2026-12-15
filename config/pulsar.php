@@ -216,4 +216,21 @@ return [
         'warn_days' => 7,
     ],
 
+    /*
+    | Subscriptions. Prices are pesos per month; a 12-month period is charged as `yearly_months_charged` months.
+    | New businesses get `trial_days` of the top plan. After the paid or trial period ends the business keeps
+    | full use for `grace_days`, then turns read-only until it pays (the billing page always works).
+    */
+    'billing' => [
+        'prices' => [
+            'basic' => env('PLAN_PRICE_BASIC', 999),
+            'business' => env('PLAN_PRICE_BUSINESS', 1999),
+            'enterprise' => env('PLAN_PRICE_ENTERPRISE', 3999),
+        ],
+        'yearly_months_charged' => 10,
+        'trial_days' => 14,
+        'grace_days' => 7,
+        'warn_days' => 7,
+    ],
+
 ];

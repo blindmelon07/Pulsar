@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Module;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
 use Spatie\Permission\Models\Permission as PermissionModel;
 
@@ -40,47 +42,42 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        /** @var User|null $user */
-        $user = $request->user();
+        $inTenant = tenancy()->initialized;
+        $user = $inTenant ? $request->user('web') : null;
+        $tenant = $inTenant ? tenant() : null;
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'tenant' => tenancy()->initialized ? $this->tenantDetails() : null,
+            'tenant' => $tenant instanceof Tenant ? ['id' => $tenant->id, 'name' => $tenant->name] : null,
+            'subscription' => $tenant instanceof Tenant ? fn (): array => $tenant->subscriptionSummary() : null,
+            'modules' => $tenant instanceof Tenant
+                ? fn (): array => array_map(fn (Module $module): string => $module->value, $tenant->currentPlan()->modules())
+                : [],
+            'superAdmin' => $inTenant ? null : fn (): ?array => Auth::guard('super_admin')->user()?->only(['id', 'name', 'email']),
             'auth' => [
-                'user' => $user?->only(['id', 'name', 'email']),
-                'roles' => fn (): array => $user?->getRoleNames()->all() ?? [],
-                'permissions' => fn (): array => $this->permissionsFor($user),
+                'user' => $user instanceof User ? $user->only(['id', 'name', 'email']) : null,
+                'roles' => fn (): array => $user instanceof User ? $user->getRoleNames()->all() : [],
+                'permissions' => fn (): array => $user instanceof User && $tenant instanceof Tenant ? $this->permissionsFor($user, $tenant) : [],
             ],
         ];
     }
 
     /**
-     * @return array{id: string, name: string}
-     */
-    private function tenantDetails(): array
-    {
-        /** @var Tenant $tenant */
-        $tenant = tenant();
-
-        return ['id' => (string) $tenant->getTenantKey(), 'name' => (string) $tenant->getAttribute('name')];
-    }
-
-    /**
+     * The user's permissions, minus those of modules outside the business's plan (so their menus disappear).
+     *
      * @return list<string>
      */
-    private function permissionsFor(?User $user): array
+    private function permissionsFor(User $user, Tenant $tenant): array
     {
-        if ($user === null) {
-            return [];
-        }
+        $permissions = $user->hasRole(Role::Admin->value)
+            ? Permission::values()
+            : $user->getAllPermissions()->map(fn (PermissionModel $permission): string => $permission->name)->all();
 
-        if ($user->hasRole(Role::Admin->value)) {
-            return Permission::values();
-        }
+        return array_values(array_filter($permissions, function (string $permission) use ($tenant): bool {
+            $module = Module::forPermission($permission);
 
-        return array_values($user->getAllPermissions()
-            ->map(fn (PermissionModel $permission): string => $permission->name)
-            ->all());
+            return $module === null || $tenant->hasModule($module);
+        }));
     }
 }

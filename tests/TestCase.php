@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Enums\Plan;
 use App\Models\Tenant;
 use App\Support\Tenancy\CacheTenancyBootstrapper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,7 @@ abstract class TestCase extends BaseTestCase
 
         $tenant = Tenant::withoutEvents(fn (): Tenant => Tenant::query()->create([
             'id' => 'acme', 'name' => 'Acme Trading', 'owner_email' => 'owner@acme.test',
+            'plan' => Plan::Enterprise, 'paid_until' => '2099-12-31 00:00:00',
         ]));
         $tenant->domains()->create(['domain' => 'acme']);
 

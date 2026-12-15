@@ -19,6 +19,7 @@ import {
 import { PageHeader } from '@/components/page-header';
 import { Card } from '@/components/ui/card';
 import { useCan } from '@/hooks/use-can';
+import { useModule } from '@/hooks/use-module';
 import { index as remittancesIndex } from '@/routes/government-remittances';
 import {
     builder,
@@ -41,6 +42,7 @@ type ReportLink = {
     href: string;
     icon: LucideIcon;
     permission?: string;
+    module?: string;
 };
 
 const groups: { title: string; reports: ReportLink[] }[] = [
@@ -94,6 +96,7 @@ const groups: { title: string; reports: ReportLink[] }[] = [
                 title: 'Supplier prices',
                 description: 'Cheapest and dearest supplier per product.',
                 href: supplierPrices.url(),
+                module: 'advanced_reports',
                 icon: BadgeDollarSign,
             },
         ],
@@ -106,24 +109,28 @@ const groups: { title: string; reports: ReportLink[] }[] = [
                 description:
                     'Visits, deliveries, sales and collections per route.',
                 href: routes.url(),
+                module: 'distribution',
                 icon: RouteIcon,
             },
             {
                 title: 'Delivery success',
                 description: 'Delivered versus failed, by driver and by day.',
                 href: deliveries.url(),
+                module: 'distribution',
                 icon: PackageCheck,
             },
             {
                 title: 'Collection efficiency',
                 description: 'How much of what fell due was collected.',
                 href: collections.url(),
+                module: 'distribution',
                 icon: HandCoins,
             },
             {
                 title: 'Van stock',
                 description: 'What each van loaded, sold and brought back.',
                 href: vanStock.url(),
+                module: 'distribution',
                 icon: Truck,
             },
         ],
@@ -149,6 +156,7 @@ const groups: { title: string; reports: ReportLink[] }[] = [
                 description:
                     'Pick a dataset, group it up to two ways, choose the numbers.',
                 href: builder.url(),
+                module: 'advanced_reports',
                 icon: Table2,
             },
         ],
@@ -157,11 +165,14 @@ const groups: { title: string; reports: ReportLink[] }[] = [
 
 export default function ReportsIndex() {
     const can = useCan();
+    const hasModule = useModule();
     const visibleGroups = groups
         .map((group) => ({
             ...group,
             reports: group.reports.filter(
-                (report) => !report.permission || can(report.permission),
+                (report) =>
+                    (!report.permission || can(report.permission)) &&
+                    (!report.module || hasModule(report.module)),
             ),
         }))
         .filter((group) => group.reports.length > 0);

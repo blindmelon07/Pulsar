@@ -35,6 +35,7 @@ class TenantProvisioner
             'id' => $data['subdomain'],
             'name' => $data['company_name'],
             'owner_email' => $data['email'],
+            'trial_ends_at' => now()->addDays((int) config('pulsar.billing.trial_days')),
         ]);
 
         try {

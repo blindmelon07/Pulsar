@@ -39,6 +39,8 @@ it('signs up a business into its own database with an admin, starter data and it
 
     $tenant = Tenant::query()->findOrFail('northwind');
     expect($tenant->name)->toBe('Northwind Trading')
+        ->and($tenant->subscriptionStatus()->value)->toBe('trialing')
+        ->and((int) round(now()->diffInDays($tenant->trial_ends_at)))->toBe(14)
         ->and($tenant->domains()->pluck('domain')->all())->toBe(['northwind'])
         ->and(file_exists(database_path($tenant->database()->getName())))->toBeTrue();
 

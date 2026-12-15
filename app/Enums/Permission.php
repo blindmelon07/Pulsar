@@ -47,6 +47,7 @@ enum Permission: string
     case PayrollManage = 'payroll.manage';
     case AuditView = 'audit.view';
     case SettingsManage = 'settings.manage';
+    case BillingManage = 'billing.manage';
 
     public function label(): string
     {
@@ -91,6 +92,7 @@ enum Permission: string
             self::PayrollManage => 'Run, finalize and pay payroll; view payslips',
             self::AuditView => 'View the audit log of changes and sign-ins',
             self::SettingsManage => 'Edit company details and settings',
+            self::BillingManage => 'View and pay for the subscription',
         };
     }
 
@@ -102,7 +104,7 @@ enum Permission: string
             self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
             self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',
             self::HrManage, self::AttendanceClock, self::PayrollManage => 'HR and payroll',
-            self::AuditView, self::SettingsManage => 'Administration',
+            self::AuditView, self::SettingsManage, self::BillingManage => 'Administration',
             default => ucfirst(explode('.', $this->value)[0]),
         };
     }

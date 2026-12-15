@@ -90,16 +90,21 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureAuditing(): void
     {
-        Event::listen(Login::class, fn (Login $event) => app(AuditLogger::class)->record('login', $event->user instanceof Model ? $event->user : null, 'Signed in', userId: (int) $event->user->getAuthIdentifier()));
-        Event::listen(Logout::class, fn (Logout $event) => $event->user !== null
+        // Only business users (web guard) are audited; super admins sign in on the central domain.
+        Event::listen(Login::class, fn (Login $event) => $event->guard === 'web'
+            ? app(AuditLogger::class)->record('login', $event->user instanceof Model ? $event->user : null, 'Signed in', userId: (int) $event->user->getAuthIdentifier())
+            : null);
+        Event::listen(Logout::class, fn (Logout $event) => $event->guard === 'web' && $event->user !== null
             ? app(AuditLogger::class)->record('logout', $event->user instanceof Model ? $event->user : null, 'Signed out', userId: (int) $event->user->getAuthIdentifier())
             : null);
-        Event::listen(Failed::class, fn (Failed $event) => app(AuditLogger::class)->record(
-            'login_failed',
-            null,
-            'Failed sign-in for '.mb_substr((string) ($event->credentials['email'] ?? 'unknown'), 0, 200),
-            userId: $event->user !== null ? (int) $event->user->getAuthIdentifier() : null,
-        ));
+        Event::listen(Failed::class, fn (Failed $event) => $event->guard === 'web'
+            ? app(AuditLogger::class)->record(
+                'login_failed',
+                null,
+                'Failed sign-in for '.mb_substr((string) ($event->credentials['email'] ?? 'unknown'), 0, 200),
+                userId: $event->user !== null ? (int) $event->user->getAuthIdentifier() : null,
+            )
+            : null);
     }
 
     /**

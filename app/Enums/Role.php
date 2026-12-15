@@ -22,7 +22,7 @@ enum Role: string
             self::Admin => Permission::cases(),
             self::Manager => array_values(array_filter(
                 Permission::cases(),
-                fn (Permission $permission): bool => ! in_array($permission, [Permission::UsersManage, Permission::RolesManage, Permission::AuditView, Permission::SettingsManage], true),
+                fn (Permission $permission): bool => ! in_array($permission, [Permission::UsersManage, Permission::RolesManage, Permission::AuditView, Permission::SettingsManage, Permission::BillingManage], true),
             )),
             self::Cashier => [
                 Permission::ProductsView, Permission::CustomersView, Permission::CustomersManage, Permission::StockView,

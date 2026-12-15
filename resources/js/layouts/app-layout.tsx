@@ -48,11 +48,14 @@ import {
     UserCheck,
     History,
     Settings,
+    CreditCard,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { SubscriptionBanner } from '@/components/billing/subscription-banner';
 import { Toaster } from '@/components/toaster';
 import { useCan } from '@/hooks/use-can';
+import { useModule } from '@/hooks/use-module';
 import { cn } from '@/lib/utils';
 import { index as categoriesIndex } from '@/routes/categories';
 import { index as customersIndex } from '@/routes/customers';
@@ -97,6 +100,7 @@ import { index as taxCertificatesIndex } from '@/routes/tax-certificates';
 import { index as governmentRemittancesIndex } from '@/routes/government-remittances';
 import { show as timeClock } from '@/routes/time-clock';
 import { index as auditLogIndex } from '@/routes/audit-log';
+import { index as billingIndex } from '@/routes/billing';
 import {
     builder as reportBuilder,
     financial as financialDashboard,
@@ -108,6 +112,7 @@ type NavItem = {
     href: string;
     icon: LucideIcon;
     permission?: string;
+    module?: string;
 };
 
 type NavSection = { title: string; items: NavItem[] };
@@ -389,6 +394,7 @@ const sections: NavSection[] = [
                 href: reportBuilder.url(),
                 icon: Table2,
                 permission: 'reports.view',
+                module: 'advanced_reports',
             },
         ],
     },
@@ -436,6 +442,12 @@ const sections: NavSection[] = [
                 icon: Settings,
                 permission: 'settings.manage',
             },
+            {
+                label: 'Billing',
+                href: billingIndex.url(),
+                icon: CreditCard,
+                permission: 'billing.manage',
+            },
         ],
     },
 ];
@@ -450,13 +462,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const page = usePage();
     const { auth, name } = page.props;
     const can = useCan();
+    const hasModule = useModule();
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const visibleSections = sections
         .map((section) => ({
             ...section,
             items: section.items.filter(
-                (item) => !item.permission || can(item.permission),
+                (item) =>
+                    (!item.permission || can(item.permission)) &&
+                    (!item.module || hasModule(item.module)),
             ),
         }))
         .filter((section) => section.items.length > 0);
@@ -564,6 +579,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             )}
 
             <div className="lg:pl-64 print:pl-0">
+                <SubscriptionBanner />
                 <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden print:hidden">
                     <button
                         type="button"

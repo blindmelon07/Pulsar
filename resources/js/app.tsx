@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import AdminLayout from '@/layouts/admin-layout';
 import AppLayout from '@/layouts/app-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Pulsar POS';
@@ -8,10 +9,13 @@ const standalonePages = ['auth/', 'central/', 'pos/', 'print/', 'field/'];
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) =>
-        standalonePages.some((prefix) => name.startsWith(prefix))
-            ? null
-            : AppLayout,
+    layout: (name) => {
+        if (standalonePages.some((prefix) => name.startsWith(prefix))) {
+            return null;
+        }
+
+        return name.startsWith('admin/') ? AdminLayout : AppLayout;
+    },
     progress: {
         color: '#4f46e5',
     },
