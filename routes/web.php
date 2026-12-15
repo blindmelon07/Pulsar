@@ -23,6 +23,8 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
 
         Route::get('/', [SignUpController::class, 'create'])->name($name('central.home'));
         Route::post('sign-up', [SignUpController::class, 'store'])->middleware('throttle:5,1')->name($name('central.sign-up'));
+        Route::get('sign-up/sent', [SignUpController::class, 'sent'])->name($name('central.sign-up.sent'));
+        Route::get('sign-up/confirm/{token}', [SignUpController::class, 'confirm'])->middleware('throttle:10,1')->name($name('central.sign-up.confirm'));
         Route::post('find-workspace', [SignUpController::class, 'find'])->middleware('throttle:20,1')->name($name('central.find'));
         Route::post('webhooks/paymongo', PayMongoWebhookController::class)->name($name('central.webhooks.paymongo'));
 
@@ -41,6 +43,9 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
                 Route::post('tenants/{tenant}/payments', [AdminTenantController::class, 'storePayment'])->name($name('admin.tenants.payments.store'));
                 Route::post('tenants/{tenant}/suspend', [AdminTenantController::class, 'suspend'])->name($name('admin.tenants.suspend'));
                 Route::post('tenants/{tenant}/unsuspend', [AdminTenantController::class, 'unsuspend'])->name($name('admin.tenants.unsuspend'));
+                Route::post('tenants/{tenant}/backups', [AdminTenantController::class, 'backup'])->name($name('admin.tenants.backups.store'));
+                Route::get('backups/{backup}/download', [AdminTenantController::class, 'downloadBackup'])->name($name('admin.backups.download'));
+                Route::delete('tenants/{tenant}', [AdminTenantController::class, 'destroy'])->name($name('admin.tenants.destroy'));
             });
         });
     });

@@ -221,6 +221,13 @@ return [
     | New businesses get `trial_days` of the top plan. After the paid or trial period ends the business keeps
     | full use for `grace_days`, then turns read-only until it pays (the billing page always works).
     */
+    /*
+    | Sign-ups are confirmed by email before a business and its database are created.
+    */
+    'sign_up' => [
+        'link_hours' => 24,
+    ],
+
     'billing' => [
         'prices' => [
             'basic' => env('PLAN_PRICE_BASIC', 999),
@@ -231,6 +238,18 @@ return [
         'trial_days' => 14,
         'grace_days' => 7,
         'warn_days' => 7,
+    ],
+
+    /*
+    | Nightly backups of every business: its database dump plus its uploaded files, zipped, on `disk` (set
+    | BACKUP_DISK to an S3 disk to keep copies off the server). Scheduled and manual backups are kept for
+    | `keep_days`; the final backup taken when a business is deleted is kept for `keep_final_days`.
+    */
+    'backups' => [
+        'disk' => env('BACKUP_DISK', 'backups'),
+        'keep_days' => (int) env('BACKUP_KEEP_DAYS', 14),
+        'keep_final_days' => (int) env('BACKUP_KEEP_FINAL_DAYS', 90),
+        'mysqldump' => env('MYSQLDUMP_PATH', 'mysqldump'),
     ],
 
 ];

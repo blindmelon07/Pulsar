@@ -29,7 +29,7 @@ class TenantProvisioner
     ];
 
     /**
-     * @param  array{company_name: string, subdomain: string, name: string, email: string, password: string}  $data
+     * @param  array{company_name: string, subdomain: string, name: string, email: string, password: string}  $data  password may already be hashed
      */
     public function provision(array $data): Tenant
     {

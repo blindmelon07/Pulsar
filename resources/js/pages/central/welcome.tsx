@@ -21,6 +21,7 @@ export default function Welcome({ domain }: { domain: string }) {
         email: '',
         password: '',
         password_confirmation: '',
+        website: '',
     });
     const findForm = useForm({ workspace: '' });
 
@@ -122,7 +123,8 @@ export default function Welcome({ domain }: { domain: string }) {
                             Create your business account
                         </h2>
                         <p className="text-sm text-slate-500">
-                            You will be the administrator.
+                            You will be the administrator. We will email you a
+                            link to confirm.
                         </p>
                     </div>
                     <Field
@@ -246,10 +248,24 @@ export default function Welcome({ domain }: { domain: string }) {
                             />
                         </Field>
                     </div>
+                    <div
+                        aria-hidden
+                        className="absolute -left-[9999px] h-0 overflow-hidden"
+                    >
+                        <label htmlFor="website">Website</label>
+                        <input
+                            id="website"
+                            name="website"
+                            tabIndex={-1}
+                            autoComplete="off"
+                            value={signUpForm.data.website}
+                            onChange={(e) =>
+                                signUpForm.setData('website', e.target.value)
+                            }
+                        />
+                    </div>
                     <Button type="submit" disabled={signUpForm.processing}>
-                        {signUpForm.processing
-                            ? 'Setting up your workspace…'
-                            : 'Create account'}
+                        {signUpForm.processing ? 'Sending…' : 'Create account'}
                     </Button>
                 </form>
             </div>

@@ -10,7 +10,15 @@ import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { formatDateTime, formatMoney } from '@/lib/format';
-import { index, suspend, unsuspend, update } from '@/routes/admin/tenants';
+import { download as downloadBackup } from '@/routes/admin/backups';
+import {
+    destroy,
+    index,
+    suspend,
+    unsuspend,
+    update,
+} from '@/routes/admin/tenants';
+import { store as storeBackup } from '@/routes/admin/tenants/backups';
 import { store as storePayment } from '@/routes/admin/tenants/payments';
 
 type Tenant = {
@@ -54,15 +62,41 @@ type Payment = {
     created_at: string;
 };
 
+type Backup = {
+    id: number;
+    kind: string;
+    file: string;
+    size: number;
+    created_at: string;
+};
+
+function formatSize(bytes: number): string {
+    return bytes >= 1048576
+        ? `${(bytes / 1048576).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export default function TenantShow({
     tenant,
     plans,
     payments,
+    backups,
+    keepDays,
 }: {
     tenant: Tenant;
     plans: PlanRow[];
     payments: Payment[];
+    backups: Backup[];
+    keepDays: number;
 }) {
+    const [backingUp, setBackingUp] = useState(false);
+    const deleteForm = useForm({ confirm: '' });
+
+    function deleteBusiness(event: FormEvent) {
+        event.preventDefault();
+        deleteForm.delete(destroy.url(tenant.id), { preserveScroll: true });
+    }
+
     const subscriptionForm = useForm({
         plan: tenant.paid_plan ?? '',
         trial_ends_at: tenant.trial_ends_at ?? '',
@@ -223,6 +257,78 @@ export default function TenantShow({
                                             </TD>
                                             <TD className="text-right">
                                                 {formatMoney(payment.amount)}
+                                            </TD>
+                                        </TR>
+                                    ))}
+                                </TBody>
+                            </Table>
+                        )}
+                    </Card>
+
+                    <Card>
+                        <CardHeader
+                            title="Backups"
+                            description={`Database and uploaded files, zipped. Taken nightly; kept ${keepDays} days.`}
+                            actions={
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={backingUp}
+                                    onClick={() =>
+                                        router.post(
+                                            storeBackup.url(tenant.id),
+                                            {},
+                                            {
+                                                preserveScroll: true,
+                                                onStart: () =>
+                                                    setBackingUp(true),
+                                                onFinish: () =>
+                                                    setBackingUp(false),
+                                            },
+                                        )
+                                    }
+                                >
+                                    {backingUp ? 'Backing up…' : 'Back up now'}
+                                </Button>
+                            }
+                        />
+                        {backups.length === 0 ? (
+                            <CardBody className="text-sm text-slate-500">
+                                No backups yet.
+                            </CardBody>
+                        ) : (
+                            <Table>
+                                <THead>
+                                    <TR>
+                                        <TH>Taken</TH>
+                                        <TH>Kind</TH>
+                                        <TH className="text-right">Size</TH>
+                                        <TH />
+                                    </TR>
+                                </THead>
+                                <TBody>
+                                    {backups.map((backup) => (
+                                        <TR key={backup.id}>
+                                            <TD>
+                                                {formatDateTime(
+                                                    backup.created_at,
+                                                )}
+                                            </TD>
+                                            <TD className="capitalize">
+                                                {backup.kind}
+                                            </TD>
+                                            <TD className="text-right">
+                                                {formatSize(backup.size)}
+                                            </TD>
+                                            <TD className="text-right">
+                                                <a
+                                                    href={downloadBackup.url(
+                                                        backup.id,
+                                                    )}
+                                                    className="font-medium text-primary hover:underline"
+                                                >
+                                                    Download
+                                                </a>
                                             </TD>
                                         </TR>
                                     ))}
@@ -498,6 +604,46 @@ export default function TenantShow({
                                 </>
                             )}
                         </CardBody>
+                    </Card>
+
+                    <Card className="border-red-200">
+                        <CardHeader
+                            title="Delete business"
+                            description="Takes a final backup, then permanently deletes the business, its database, files and payment records."
+                        />
+                        <form onSubmit={deleteBusiness}>
+                            <CardBody className="flex flex-col gap-3">
+                                <Field
+                                    label={`Type ${tenant.id} to confirm`}
+                                    htmlFor="confirm"
+                                    error={deleteForm.errors.confirm}
+                                >
+                                    <Input
+                                        id="confirm"
+                                        autoComplete="off"
+                                        value={deleteForm.data.confirm}
+                                        onChange={(e) =>
+                                            deleteForm.setData(
+                                                'confirm',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Button
+                                    type="submit"
+                                    variant="danger"
+                                    disabled={
+                                        deleteForm.processing ||
+                                        deleteForm.data.confirm !== tenant.id
+                                    }
+                                >
+                                    {deleteForm.processing
+                                        ? 'Backing up and deleting…'
+                                        : 'Delete permanently'}
+                                </Button>
+                            </CardBody>
+                        </form>
                     </Card>
                 </div>
             </div>

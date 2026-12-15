@@ -7,15 +7,21 @@ use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
+use App\Models\TenantBackup;
 use App\Services\SubscriptionBilling;
+use App\Services\TenantBackups;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Super-admin view of every business: subscription status, plan and period changes, manual payments, suspension.
@@ -77,6 +83,15 @@ class TenantController extends Controller
                 'monthly_price' => Money::fromCents($plan->priceInCents(1)),
                 'yearly_price' => Money::fromCents($plan->priceInCents(12)),
             ]),
+            'backups' => TenantBackup::query()->where('tenant_id', $tenant->id)->latest()->limit(30)->get()
+                ->map(fn (TenantBackup $backup): array => [
+                    'id' => $backup->id,
+                    'kind' => $backup->kind,
+                    'file' => $backup->fileName(),
+                    'size' => $backup->size,
+                    'created_at' => $backup->created_at->toDateTimeString(),
+                ]),
+            'keepDays' => (int) config('pulsar.backups.keep_days'),
             'payments' => $tenant->subscriptionPayments()->latest()->get()->map(fn (SubscriptionPayment $payment): array => [
                 'id' => $payment->id,
                 'plan' => $payment->plan->label(),
@@ -159,6 +174,57 @@ class TenantController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$tenant->name} is active again."]);
 
         return back();
+    }
+
+    public function backup(Tenant $tenant, TenantBackups $backups): RedirectResponse
+    {
+        try {
+            $backup = $backups->create($tenant, TenantBackup::KIND_MANUAL);
+        } catch (Throwable $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'error', 'message' => "Backup failed: {$exception->getMessage()}"]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Backup {$backup->fileName()} created."]);
+
+        return back();
+    }
+
+    public function downloadBackup(TenantBackup $backup): StreamedResponse
+    {
+        abort_unless(Storage::disk($backup->disk)->exists($backup->path), 404);
+
+        return Storage::disk($backup->disk)->download($backup->path, $backup->fileName());
+    }
+
+    /**
+     * Permanently delete a business and its database, after taking a final backup (kept for
+     * config('pulsar.backups.keep_final_days')). The super admin must type the business address to confirm.
+     */
+    public function destroy(Request $request, Tenant $tenant, TenantBackups $backups): RedirectResponse
+    {
+        $request->validate(['confirm' => ['required', 'string', Rule::in([$tenant->id])]], [
+            'confirm.in' => "Type {$tenant->id} to confirm.",
+        ]);
+
+        try {
+            $backup = $backups->create($tenant, TenantBackup::KIND_FINAL);
+        } catch (Throwable $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'error', 'message' => "Not deleted: the final backup failed ({$exception->getMessage()})."]);
+
+            return back();
+        }
+
+        $name = $tenant->name;
+        $tenant->delete();
+        File::deleteDirectory(storage_path(config('tenancy.filesystem.suffix_base').$tenant->id));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$name} was deleted. Its final backup is {$backup->fileName()}."]);
+
+        return redirect()->route('admin.tenants.index');
     }
 
     /**

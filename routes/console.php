@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\PendingSignUp;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -16,3 +17,12 @@ Schedule::command('tenants:run model:prune', ['--option' => ['model='.AuditLog::
 Schedule::command('pulsar:subscription-reminders')
     ->dailyAt('08:00')
     ->description('Email business owners about trials and subscriptions that are ending or have ended');
+
+Schedule::command('model:prune', ['--model' => [PendingSignUp::class]])
+    ->daily()
+    ->description('Remove sign-ups whose confirmation link expired');
+
+Schedule::command('pulsar:backup')
+    ->dailyAt('01:30')
+    ->withoutOverlapping()
+    ->description('Back up every business and remove expired backups');

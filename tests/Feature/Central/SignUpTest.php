@@ -1,12 +1,15 @@
 <?php
 
 use App\Enums\Role;
+use App\Mail\ConfirmSignUp;
 use App\Mail\WelcomeToPulsar;
 use App\Models\CashRegister;
+use App\Models\PendingSignUp;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\CompanySettings;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
@@ -34,13 +37,40 @@ function signUpDetails(array $overrides = []): array
     ];
 }
 
-it('signs up a business into its own database with an admin, starter data and its name', function () {
+/**
+ * The confirmation link from the last ConfirmSignUp email sent to the address.
+ */
+function confirmationLinkFor(string $email): string
+{
+    $link = null;
+    Mail::assertSent(ConfirmSignUp::class, function (ConfirmSignUp $mail) use ($email, &$link): bool {
+        $link = $mail->confirmUrl;
+
+        return $mail->hasTo($email);
+    });
+
+    return (string) $link;
+}
+
+it('creates the business only after the emailed link is opened, with an admin, starter data and its name', function () {
     Mail::fake();
     config(['app.url' => 'https://pulsar.example']);
 
-    $this->post('http://localhost/sign-up', signUpDetails(['subdomain' => ' Northwind ']))
+    $this->post('http://localhost/sign-up', signUpDetails(['subdomain' => ' Northwind ', 'email' => 'Nina@Northwind.test']))
         ->assertSessionHasNoErrors()
-        ->assertRedirect('http://northwind.localhost/login?email=nina%40northwind.test');
+        ->assertRedirect('http://localhost/sign-up/sent');
+    $this->get('http://localhost/sign-up/sent')->assertInertia(fn ($page) => $page
+        ->component('central/sign-up-status')->where('status', 'sent')->where('email', 'nina@northwind.test'));
+
+    expect(Tenant::query()->whereKey('northwind')->exists())->toBeFalse()
+        ->and(PendingSignUp::query()->sole()->password)->not->toBe('secret-pass-123');
+
+    $link = confirmationLinkFor('nina@northwind.test');
+    expect($link)->toStartWith('http://localhost/sign-up/confirm/');
+
+    $this->get($link)->assertRedirect('http://northwind.localhost/login?email=nina%40northwind.test');
+    $this->get($link)->assertStatus(410);
+    expect(PendingSignUp::query()->count())->toBe(0);
 
     $tenant = Tenant::query()->findOrFail('northwind');
     expect($tenant->name)->toBe('Northwind Trading')
@@ -53,6 +83,7 @@ it('signs up a business into its own database with an admin, starter data and it
         $owner = User::query()->where('email', 'nina@northwind.test')->firstOrFail();
 
         expect($owner->hasRole(Role::Admin->value))->toBeTrue()
+            ->and(Hash::check('secret-pass-123', $owner->password))->toBeTrue()
             ->and(User::query()->count())->toBe(1)
             ->and(Warehouse::query()->where('code', 'WH-MAIN')->exists())->toBeTrue()
             ->and(CashRegister::query()->where('code', 'REG-01')->exists())->toBeTrue()
@@ -71,6 +102,27 @@ it('rejects subdomains that are reserved, taken or malformed', function (string 
 
     expect(Tenant::query()->count())->toBe(1);
 })->with(['reserved' => 'admin', 'taken' => 'acme', 'underscore' => 'north_wind', 'leading dash' => '-north', 'too short' => 'ab']);
+
+it('holds a requested address for its own email only, ignores bots, and expires links', function () {
+    Mail::fake();
+
+    $this->post('http://localhost/sign-up', signUpDetails())->assertSessionHasNoErrors();
+    $firstLink = confirmationLinkFor('nina@northwind.test');
+
+    $this->post('http://localhost/sign-up', signUpDetails(['email' => 'someone@else.test']))->assertSessionHasErrors(['subdomain']);
+    $this->post('http://localhost/sign-up', signUpDetails(['subdomain' => 'botshop', 'email' => 'bot@spam.test', 'website' => 'http://spam.test']))
+        ->assertSessionHasErrors(['website']);
+
+    Mail::fake();
+    $this->post('http://localhost/sign-up', signUpDetails(['company_name' => 'Northwind Retail']))->assertSessionHasNoErrors();
+    $secondLink = confirmationLinkFor('nina@northwind.test');
+    expect(PendingSignUp::query()->sole()->company_name)->toBe('Northwind Retail');
+    $this->get($firstLink)->assertStatus(410);
+
+    $this->travel(25)->hours();
+    $this->get($secondLink)->assertStatus(410)->assertInertia(fn ($page) => $page->where('status', 'invalid'));
+    expect(Tenant::query()->count())->toBe(1);
+});
 
 it('finds an existing workspace and keeps the app off the central domain', function () {
     $this->post('http://localhost/find-workspace', ['workspace' => 'ACME'])->assertRedirect('http://acme.localhost/login');
