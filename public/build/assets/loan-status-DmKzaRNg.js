@@ -1,0 +1,1 @@
+var e={open:`amber`,paid:`green`,cancelled:`gray`},t={open:`Open`,paid:`Paid`,cancelled:`Cancelled`};export{e as n,t};
