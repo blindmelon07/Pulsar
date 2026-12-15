@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Package, Plus, Search } from 'lucide-react';
+import { Package, Plus, Search, Upload } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Badge, StatusBadge } from '@/components/ui/badge';
@@ -11,6 +11,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useCan } from '@/hooks/use-can';
 import { useFilters } from '@/hooks/use-filters';
 import { formatMoney, formatQuantity } from '@/lib/format';
+import { show as importPage } from '@/routes/imports';
 import { create, edit, index } from '@/routes/products';
 import type { IdName, Paginated } from '@/types';
 
@@ -54,10 +55,22 @@ export default function ProductsIndex({
                 description="Your catalog, prices and total stock across warehouses."
                 actions={
                     canManage && (
-                        <Link href={create.url()} className={buttonClasses()}>
-                            <Plus />
-                            New product
-                        </Link>
+                        <div className="flex gap-2">
+                            <Link
+                                href={importPage.url('products')}
+                                className={buttonClasses('secondary')}
+                            >
+                                <Upload />
+                                Import CSV
+                            </Link>
+                            <Link
+                                href={create.url()}
+                                className={buttonClasses()}
+                            >
+                                <Plus />
+                                New product
+                            </Link>
+                        </div>
                     )
                 }
             />

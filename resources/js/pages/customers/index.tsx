@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Building2, MapPin, Plus, Search } from 'lucide-react';
+import { Building2, MapPin, Plus, Search, Upload } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { StatusBadge } from '@/components/ui/badge';
@@ -11,6 +11,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useCan } from '@/hooks/use-can';
 import { useFilters } from '@/hooks/use-filters';
 import { formatMoney } from '@/lib/format';
+import { show as importPage } from '@/routes/imports';
 import { create, edit, index, statement } from '@/routes/customers';
 import type { Customer, Paginated } from '@/types';
 
@@ -47,10 +48,22 @@ export default function CustomersIndex({
                 description="Accounts, payment terms and map locations for routing."
                 actions={
                     canManage && (
-                        <Link href={create.url()} className={buttonClasses()}>
-                            <Plus />
-                            New customer
-                        </Link>
+                        <div className="flex gap-2">
+                            <Link
+                                href={importPage.url('customers')}
+                                className={buttonClasses('secondary')}
+                            >
+                                <Upload />
+                                Import CSV
+                            </Link>
+                            <Link
+                                href={create.url()}
+                                className={buttonClasses()}
+                            >
+                                <Plus />
+                                New customer
+                            </Link>
+                        </div>
                     )
                 }
             />

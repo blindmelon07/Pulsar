@@ -22,6 +22,7 @@ use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GovernmentRemittanceController;
 use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\PayrollRunController;
@@ -119,6 +120,10 @@ Route::middleware([
             Route::get('stock/adjust', [StockAdjustmentController::class, 'create'])->name('stock-adjustments.create');
             Route::post('stock/adjust', [StockAdjustmentController::class, 'store'])->name('stock-adjustments.store');
         });
+
+        Route::get('imports/{type}', [ImportController::class, 'show'])->whereIn('type', ImportController::TYPES)->name('imports.show');
+        Route::get('imports/{type}/template', [ImportController::class, 'template'])->whereIn('type', ImportController::TYPES)->name('imports.template');
+        Route::post('imports/{type}', [ImportController::class, 'store'])->whereIn('type', ImportController::TYPES)->middleware('throttle:20,1')->name('imports.store');
 
         Route::get('lookup/products', [LookupController::class, 'products'])->middleware('can:products.view')->name('lookup.products');
         Route::get('lookup/customers', [LookupController::class, 'customers'])->middleware('can:customers.view')->name('lookup.customers');
