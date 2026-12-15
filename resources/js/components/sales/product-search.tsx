@@ -1,8 +1,10 @@
 import { useHttp } from '@inertiajs/react';
-import { Loader2, ScanBarcode } from 'lucide-react';
+import { Camera, Loader2, ScanBarcode } from 'lucide-react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { CameraScanner } from '@/components/sales/camera-scanner';
 import { Input } from '@/components/ui/input';
+import { canScanWithCamera } from '@/lib/barcode-scanner';
 import { formatMoney, formatQuantity } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { products as lookupProducts } from '@/routes/lookup';
@@ -19,6 +21,7 @@ type ProductSearchProps = {
 
 /**
  * Type to search, or scan a barcode and press Enter: an exact barcode or SKU match is added straight away.
+ * The camera button reads a barcode with the device's camera and does the same.
  */
 export function ProductSearch({
     warehouseId,
@@ -32,8 +35,21 @@ export function ProductSearch({
     const [results, setResults] = useState<LookupProduct[]>([]);
     const [highlighted, setHighlighted] = useState(0);
     const [open, setOpen] = useState(false);
+    const [cameraOpen, setCameraOpen] = useState(false);
+    const [cameraAvailable, setCameraAvailable] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const latestRequest = useRef(0);
+
+    useEffect(() => {
+        let active = true;
+        void canScanWithCamera().then(
+            (available) => active && setCameraAvailable(available),
+        );
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     useEffect(() => {
         return () => {
@@ -111,27 +127,41 @@ export function ProductSearch({
             setOpen(false);
         } else if (event.key === 'Enter') {
             event.preventDefault();
-            const term = search.trim();
-
-            if (!term) {
-                return;
-            }
-
-            if (timer.current) {
-                clearTimeout(timer.current);
-            }
-
-            // A scanner types the code and presses Enter faster than the debounce, so search now.
-            const found =
-                open && results.length > 0 ? results : await fetchResults(term);
-            const exact = found.find((product) => product.exact_match);
-            const chosen =
-                exact ?? (found.length === 1 ? found[0] : found[highlighted]);
-
-            if (chosen && (exact || found.length === 1 || open)) {
-                pick(chosen, chosen.matched_unit_id ?? null);
-            }
+            await submitCode(search.trim(), open);
         }
+    }
+
+    /**
+     * Adds the product for a typed or scanned code: an exact barcode or SKU match, the only result, or (when the
+     * list was already open) the highlighted one.
+     */
+    async function submitCode(term: string, listWasOpen: boolean) {
+        if (!term) {
+            return;
+        }
+
+        if (timer.current) {
+            clearTimeout(timer.current);
+        }
+
+        // A scanner types the code and presses Enter faster than the debounce, so search now.
+        const found =
+            listWasOpen && results.length > 0
+                ? results
+                : await fetchResults(term);
+        const exact = found.find((product) => product.exact_match);
+        const chosen =
+            exact ?? (found.length === 1 ? found[0] : found[highlighted]);
+
+        if (chosen && (exact || found.length === 1 || listWasOpen)) {
+            pick(chosen, chosen.matched_unit_id ?? null);
+        }
+    }
+
+    function onCameraDetected(code: string) {
+        setCameraOpen(false);
+        setSearch(code);
+        void submitCode(code, false);
     }
 
     return (
@@ -146,12 +176,38 @@ export function ProductSearch({
                 onBlur={() => setTimeout(() => setOpen(false), 150)}
                 onFocus={() => results.length > 0 && setOpen(true)}
                 placeholder="Scan a barcode or search products (F2)"
-                className="h-12 pl-11 text-base"
+                className={cn(
+                    'h-12 pl-11 text-base',
+                    cameraAvailable && 'pr-20',
+                )}
                 aria-label="Search products"
                 autoComplete="off"
             />
             {http.processing && (
-                <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-slate-400" />
+                <Loader2
+                    className={cn(
+                        'absolute top-1/2 size-4 -translate-y-1/2 animate-spin text-slate-400',
+                        cameraAvailable ? 'right-14' : 'right-3',
+                    )}
+                />
+            )}
+            {cameraAvailable && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setCameraOpen(true)}
+                        aria-label="Scan with camera"
+                        title="Scan with camera"
+                        className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-primary"
+                    >
+                        <Camera className="size-5" />
+                    </button>
+                    <CameraScanner
+                        open={cameraOpen}
+                        onClose={() => setCameraOpen(false)}
+                        onDetected={onCameraDetected}
+                    />
+                </>
             )}
             {open && (
                 <div className="absolute z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">

@@ -1,20 +1,20 @@
-import { useForm, usePage } from "@inertiajs/react";
+import { useForm, usePage } from '@inertiajs/react';
 import {
     Copy,
     Download,
     KeyRound,
     ShieldCheck,
     Smartphone,
-} from "lucide-react";
-import type { FormEvent } from "react";
-import { useState } from "react";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { formatDateTime } from "@/lib/format";
+} from 'lucide-react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import { PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { formatDateTime } from '@/lib/format';
 
 type Props = {
     enabled: boolean;
@@ -32,7 +32,7 @@ type Props = {
 
 function RecoveryCodes({ codes }: { codes: string[] }) {
     const [copied, setCopied] = useState(false);
-    const text = codes.join("\n");
+    const text = codes.join('\n');
 
     function copy() {
         void navigator.clipboard?.writeText(text).then(() => setCopied(true));
@@ -57,7 +57,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
             <div className="flex gap-2">
                 <Button size="sm" variant="outline" onClick={copy}>
                     <Copy />
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? 'Copied' : 'Copy'}
                 </Button>
                 <a
                     href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
@@ -79,16 +79,16 @@ function PasswordAction({
     url,
     method,
     label,
-    variant = "primary",
+    variant = 'primary',
     onCancel,
 }: {
     url: string;
-    method: "post" | "delete";
+    method: 'post' | 'delete';
     label: string;
-    variant?: "primary" | "danger";
+    variant?: 'primary' | 'danger';
     onCancel?: () => void;
 }) {
-    const form = useForm({ password: "" });
+    const form = useForm({ password: '' });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -111,14 +111,14 @@ function PasswordAction({
                     autoComplete="current-password"
                     autoFocus
                     value={form.data.password}
-                    onChange={(e) => form.setData("password", e.target.value)}
+                    onChange={(e) => form.setData('password', e.target.value)}
                 />
             </Field>
             <div className="flex gap-2">
                 <Button
                     type="submit"
                     variant={variant}
-                    disabled={form.processing || form.data.password === ""}
+                    disabled={form.processing || form.data.password === ''}
                 >
                     {label}
                 </Button>
@@ -134,9 +134,9 @@ function PasswordAction({
 
 function ChangePassword({ url }: { url: string }) {
     const form = useForm({
-        current_password: "",
-        password: "",
-        password_confirmation: "",
+        current_password: '',
+        password: '',
+        password_confirmation: '',
     });
 
     function submit(event: FormEvent) {
@@ -146,9 +146,9 @@ function ChangePassword({ url }: { url: string }) {
             onSuccess: () => form.reset(),
             onError: () =>
                 form.reset(
-                    "current_password",
-                    "password",
-                    "password_confirmation",
+                    'current_password',
+                    'password',
+                    'password_confirmation',
                 ),
         });
     }
@@ -175,7 +175,7 @@ function ChangePassword({ url }: { url: string }) {
                             autoComplete="current-password"
                             value={form.data.current_password}
                             onChange={(e) =>
-                                form.setData("current_password", e.target.value)
+                                form.setData('current_password', e.target.value)
                             }
                         />
                     </Field>
@@ -190,7 +190,7 @@ function ChangePassword({ url }: { url: string }) {
                             autoComplete="new-password"
                             value={form.data.password}
                             onChange={(e) =>
-                                form.setData("password", e.target.value)
+                                form.setData('password', e.target.value)
                             }
                         />
                     </Field>
@@ -206,7 +206,7 @@ function ChangePassword({ url }: { url: string }) {
                             value={form.data.password_confirmation}
                             onChange={(e) =>
                                 form.setData(
-                                    "password_confirmation",
+                                    'password_confirmation',
                                     e.target.value,
                                 )
                             }
@@ -217,8 +217,8 @@ function ChangePassword({ url }: { url: string }) {
                             type="submit"
                             disabled={
                                 form.processing ||
-                                form.data.current_password === "" ||
-                                form.data.password === ""
+                                form.data.current_password === '' ||
+                                form.data.password === ''
                             }
                         >
                             <KeyRound />
@@ -240,10 +240,10 @@ export default function Security({
 }: Props) {
     const { flash } = usePage();
     const recoveryCodes = flash.recoveryCodes;
-    const [action, setAction] = useState<"enable" | "disable" | "codes" | null>(
+    const [action, setAction] = useState<'enable' | 'disable' | 'codes' | null>(
         null,
     );
-    const confirmForm = useForm({ code: "" });
+    const confirmForm = useForm({ code: '' });
 
     function confirm(event: FormEvent) {
         event.preventDefault();
@@ -288,33 +288,33 @@ export default function Security({
                                 <div className="flex items-start gap-3 text-sm text-slate-600">
                                     <ShieldCheck className="mt-0.5 size-5 shrink-0 text-emerald-600" />
                                     <p>
-                                        On since {formatDateTime(enabledAt)}.{" "}
-                                        {recoveryCodesLeft} recovery{" "}
+                                        On since {formatDateTime(enabledAt)}.{' '}
+                                        {recoveryCodesLeft} recovery{' '}
                                         {recoveryCodesLeft === 1
-                                            ? "code"
-                                            : "codes"}{" "}
+                                            ? 'code'
+                                            : 'codes'}{' '}
                                         left.
                                         {recoveryCodesLeft <= 2 &&
-                                            " Make new ones soon."}
+                                            ' Make new ones soon.'}
                                     </p>
                                 </div>
                                 {action === null && (
                                     <div className="flex flex-wrap gap-2">
                                         <Button
                                             variant="outline"
-                                            onClick={() => setAction("codes")}
+                                            onClick={() => setAction('codes')}
                                         >
                                             New recovery codes
                                         </Button>
                                         <Button
                                             variant="outline"
-                                            onClick={() => setAction("disable")}
+                                            onClick={() => setAction('disable')}
                                         >
                                             Turn off
                                         </Button>
                                     </div>
                                 )}
-                                {action === "codes" && (
+                                {action === 'codes' && (
                                     <PasswordAction
                                         url={urls.recoveryCodes}
                                         method="post"
@@ -322,7 +322,7 @@ export default function Security({
                                         onCancel={() => setAction(null)}
                                     />
                                 )}
-                                {action === "disable" && (
+                                {action === 'disable' && (
                                     <PasswordAction
                                         url={urls.disable}
                                         method="delete"
@@ -338,9 +338,9 @@ export default function Security({
                             <div className="flex flex-col gap-4">
                                 <ol className="flex flex-col gap-3 text-sm text-slate-700">
                                     <li>
-                                        <span className="font-medium">1.</span>{" "}
+                                        <span className="font-medium">1.</span>{' '}
                                         In your authenticator app, add an
-                                        account and choose{" "}
+                                        account and choose{' '}
                                         <strong>Enter a setup key</strong>. Use
                                         this key (time-based):
                                         <p className="mt-2 rounded-lg bg-slate-100 px-3 py-2 font-mono text-base tracking-wider break-all text-slate-900 select-all">
@@ -356,7 +356,7 @@ export default function Security({
                                         </a>
                                     </li>
                                     <li>
-                                        <span className="font-medium">2.</span>{" "}
+                                        <span className="font-medium">2.</span>{' '}
                                         Enter the 6-digit code the app shows.
                                     </li>
                                 </ol>
@@ -378,7 +378,7 @@ export default function Security({
                                             value={confirmForm.data.code}
                                             onChange={(e) =>
                                                 confirmForm.setData(
-                                                    "code",
+                                                    'code',
                                                     e.target.value,
                                                 )
                                             }
@@ -399,7 +399,7 @@ export default function Security({
 
                         {!enabled && !setup && (
                             <>
-                                {action === "enable" ? (
+                                {action === 'enable' ? (
                                     <PasswordAction
                                         url={urls.enable}
                                         method="post"
@@ -409,7 +409,7 @@ export default function Security({
                                 ) : (
                                     <div>
                                         <Button
-                                            onClick={() => setAction("enable")}
+                                            onClick={() => setAction('enable')}
                                         >
                                             <ShieldCheck />
                                             Set up two-factor sign-in
