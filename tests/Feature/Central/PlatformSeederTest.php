@@ -36,3 +36,12 @@ it('seeds a super admin and a demo business with its own admin, and can run agai
             ->and(Hash::check('password', $admin->password))->toBeTrue();
     });
 });
+
+it('seeds only the super admin when business databases are made by hand', function () {
+    config(['pulsar.tenant_databases' => 'manual']);
+
+    $this->seed(DatabaseSeeder::class);
+
+    expect(SuperAdmin::query()->where('email', 'superadmin@pulsar.test')->exists())->toBeTrue()
+        ->and(Tenant::query()->whereKey('demo')->exists())->toBeFalse();
+});

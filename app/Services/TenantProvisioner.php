@@ -82,7 +82,12 @@ class TenantProvisioner
             });
         } catch (Throwable $exception) {
             if ($tenant->exists) {
-                $tenant->delete();
+                try {
+                    $tenant->delete();
+                } catch (Throwable $cleanupException) {
+                    // A database that was never created cannot be dropped; keep the original error visible.
+                    report($cleanupException);
+                }
             }
 
             throw $exception;

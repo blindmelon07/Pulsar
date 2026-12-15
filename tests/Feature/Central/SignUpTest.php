@@ -129,5 +129,6 @@ it('finds an existing workspace and keeps the app off the central domain', funct
     $this->post('http://localhost/find-workspace', ['workspace' => 'nobody'])->assertSessionHasErrors(['workspace']);
 
     $this->get('http://localhost/dashboard')->assertNotFound();
+    $this->get('http://localhost/login')->assertRedirect('/');
     $this->get('http://nobody.localhost/dashboard')->assertRedirect('http://localhost/');
 });

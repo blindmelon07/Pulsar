@@ -29,6 +29,7 @@ foreach (config('tenancy.central_domains') as $index => $domain) {
         Route::get('sign-up/sent', [SignUpController::class, 'sent'])->name($name('central.sign-up.sent'));
         Route::get('sign-up/confirm/{token}', [SignUpController::class, 'confirm'])->middleware('throttle:10,1')->name($name('central.sign-up.confirm'));
         Route::post('find-workspace', [SignUpController::class, 'find'])->middleware('throttle:20,1')->name($name('central.find'));
+        Route::redirect('login', '/');
         Route::post('webhooks/paymongo', PayMongoWebhookController::class)->name($name('central.webhooks.paymongo'));
 
         Route::prefix('admin')->group(function () use ($name): void {
