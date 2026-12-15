@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Enums\Plan;
+use App\Mail\SubscriptionReceipt;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * Turns payments into subscription time. A paid period starts when the current paid or trial period ends (or now,
@@ -66,11 +69,14 @@ class SubscriptionBilling
     }
 
     /**
-     * Mark a payment paid and extend its tenant. Safe to call twice (webhook and return page).
+     * Mark a payment paid, extend its tenant and email the owner a receipt. Safe to call twice (webhook and return
+     * page): the second call changes nothing and sends nothing.
      */
     public function markPaid(SubscriptionPayment $payment, ?string $reference = null): SubscriptionPayment
     {
-        return DB::connection($payment->getConnectionName())->transaction(function () use ($payment, $reference): SubscriptionPayment {
+        $newlyPaid = false;
+
+        $payment = DB::connection($payment->getConnectionName())->transaction(function () use ($payment, $reference, &$newlyPaid): SubscriptionPayment {
             /** @var SubscriptionPayment $payment */
             $payment = SubscriptionPayment::query()->lockForUpdate()->findOrFail($payment->id);
 
@@ -92,9 +98,35 @@ class SubscriptionBilling
                 'period_end' => $end,
                 'paid_at' => $now,
             ]);
+            $newlyPaid = true;
 
             return $payment;
         });
+
+        if ($newlyPaid) {
+            $this->sendReceipt($payment);
+        }
+
+        return $payment;
+    }
+
+    /**
+     * A failed email must never undo or block a payment, so problems are only reported.
+     */
+    private function sendReceipt(SubscriptionPayment $payment): void
+    {
+        /** @var Tenant $tenant */
+        $tenant = Tenant::query()->findOrFail($payment->tenant_id);
+
+        if ($tenant->owner_email === '') {
+            return;
+        }
+
+        try {
+            Mail::to($tenant->owner_email)->send(new SubscriptionReceipt($payment, $tenant));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\Plan;
+use App\Mail\SubscriptionReceipt;
 use App\Models\SubscriptionPayment;
 use App\Models\SuperAdmin;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
     $this->useCentralContext();
@@ -31,6 +33,7 @@ it('creates super admins from the console and signs them in to a separate panel'
 });
 
 it('records manual payments, adjusts periods and suspends businesses', function () {
+    Mail::fake();
     $superAdmin = SuperAdmin::query()->create(['name' => 'Ops', 'email' => 'ops@pulsar.test', 'password' => 'secret-pass']);
     $acme = 'http://localhost/admin/tenants/acme';
 
@@ -43,6 +46,8 @@ it('records manual payments, adjusts periods and suspends businesses', function 
         ->and($payment->amount)->toBe(599_700)
         ->and($payment->recorded_by)->toBe($superAdmin->id)
         ->and(Tenant::query()->findOrFail('acme')->paid_until->toDateTimeString())->toBe('2027-03-20 10:00:00');
+    Mail::assertSent(SubscriptionReceipt::class, fn (SubscriptionReceipt $mail) => $mail->hasTo('owner@acme.test')
+        && str_contains($mail->render(), 'BDO-123'));
 
     $this->actingAs($superAdmin, 'super_admin')->put($acme, ['plan' => 'enterprise', 'paid_until' => '2027-06-30', 'trial_ends_at' => null])
         ->assertSessionHasNoErrors();

@@ -3,16 +3,19 @@
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Mail\WelcomeToPulsar;
 use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\StarterDataSeeder;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
  * Signs up a new business: creates its tenant record and subdomain, its own database (created and migrated by
  * the TenantCreated listeners in TenancyServiceProvider), then seeds roles, the owner's admin account, the
- * company name and starter data inside it. Anything that fails removes the half-made tenant and its database.
+ * company name and starter data inside it, and emails the owner a welcome. Anything that fails before the email
+ * removes the half-made tenant and its database.
  */
 class TenantProvisioner
 {
@@ -55,6 +58,12 @@ class TenantProvisioner
             $tenant->delete();
 
             throw $exception;
+        }
+
+        try {
+            Mail::to($data['email'])->send(new WelcomeToPulsar($tenant, $data['name']));
+        } catch (Throwable $exception) {
+            report($exception);
         }
 
         return $tenant;

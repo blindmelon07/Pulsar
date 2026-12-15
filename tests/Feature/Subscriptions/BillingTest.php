@@ -2,11 +2,13 @@
 
 use App\Enums\Plan;
 use App\Enums\Role;
+use App\Mail\SubscriptionReceipt;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 
 beforeEach(function () {
     CarbonImmutable::setTestNow('2026-12-15 10:00:00');
@@ -71,6 +73,7 @@ it('refuses checkout when PayMongo is not set up, and keeps billing to admins', 
 
 it('marks a checkout paid from a signed PayMongo webhook, once, and rejects bad signatures', function () {
     $this->useCentralContext();
+    Mail::fake();
     $payment = SubscriptionPayment::query()->create([
         'tenant_id' => 'acme', 'plan' => Plan::Basic, 'months' => 1, 'amount' => 99_900,
         'status' => 'pending', 'method' => 'paymongo', 'checkout_session_id' => 'cs_test_2',
@@ -92,4 +95,14 @@ it('marks a checkout paid from a signed PayMongo webhook, once, and rejects bad 
     expect($payment->refresh()->status)->toBe('paid')
         ->and(Tenant::query()->findOrFail('acme')->paid_until->toDateTimeString())->toBe('2027-01-20 10:00:00')
         ->and(SubscriptionPayment::query()->where('status', 'paid')->count())->toBe(1);
+
+    Mail::assertSentCount(1);
+    Mail::assertSent(SubscriptionReceipt::class, function (SubscriptionReceipt $mail) use ($payment): bool {
+        $html = $mail->render();
+
+        return $mail->hasTo('owner@acme.test')
+            && $mail->receiptNumber() === 'PULSAR-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)
+            && str_contains($html, 'PHP 999.00')
+            && str_contains($html, 'Dec 20, 2026 to Jan 20, 2027');
+    });
 });
