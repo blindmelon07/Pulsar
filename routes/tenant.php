@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BusinessTypeController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ChequeController;
@@ -39,6 +40,13 @@ use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\RegisterSessionController;
 use App\Http\Controllers\RemittanceController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Restaurant\DiningOrderController;
+use App\Http\Controllers\Restaurant\DiningOrderItemController;
+use App\Http\Controllers\Restaurant\DiningOrderPaymentController;
+use App\Http\Controllers\Restaurant\DiningTableController;
+use App\Http\Controllers\Restaurant\KitchenController;
+use App\Http\Controllers\Restaurant\MenuController;
+use App\Http\Controllers\Restaurant\ModifierGroupController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleExchangeController;
@@ -160,6 +168,41 @@ Route::middleware([
 
             Route::post('sales/{sale}/void-requests', [VoidRequestController::class, 'store'])->name('sales.void-requests.store');
             Route::post('quotations/{quotation}/convert', [QuotationController::class, 'convert'])->name('quotations.convert');
+        });
+
+        Route::middleware('restaurant')->group(function () {
+            Route::middleware('can:orders.take')->group(function () {
+                Route::get('orders', [DiningOrderController::class, 'index'])->name('orders.index');
+                Route::post('orders', [DiningOrderController::class, 'store'])->name('orders.store');
+                Route::get('orders/{order}', [DiningOrderController::class, 'show'])->name('orders.show');
+                Route::put('orders/{order}', [DiningOrderController::class, 'update'])->name('orders.update');
+                Route::post('orders/{order}/send', [DiningOrderController::class, 'send'])->name('orders.send');
+                Route::post('orders/{order}/merge', [DiningOrderController::class, 'merge'])->name('orders.merge');
+                Route::post('orders/{order}/cancel', [DiningOrderController::class, 'cancel'])->name('orders.cancel');
+                Route::get('orders/{order}/bill', [DiningOrderController::class, 'bill'])->name('orders.bill');
+                Route::get('orders/{order}/ticket', [DiningOrderController::class, 'ticket'])->name('orders.ticket');
+                Route::post('orders/{order}/items', [DiningOrderItemController::class, 'store'])->name('orders.items.store');
+                Route::put('order-items/{item}', [DiningOrderItemController::class, 'update'])->name('order-items.update');
+                Route::post('order-items/{item}/cancel', [DiningOrderItemController::class, 'cancel'])->name('order-items.cancel');
+                Route::post('order-items/{item}/serve', [DiningOrderItemController::class, 'serve'])->name('order-items.serve');
+            });
+
+            Route::post('orders/{order}/payments', [DiningOrderPaymentController::class, 'store'])->middleware(['can:orders.take', 'can:pos.use'])->name('orders.payments.store');
+
+            Route::middleware('can:kitchen.use')->group(function () {
+                Route::get('kitchen', [KitchenController::class, 'index'])->name('kitchen.index');
+                Route::post('kitchen/items/{item}/advance', [KitchenController::class, 'advance'])->name('kitchen.items.advance');
+            });
+
+            Route::resource('dining-tables', DiningTableController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('can:registers.manage');
+
+            Route::middleware('can:products.manage')->group(function () {
+                Route::get('menu', [MenuController::class, 'index'])->name('menu.index');
+                Route::patch('menu/{product}', [MenuController::class, 'update'])->name('menu.update');
+                Route::get('menu/{product}/recipe', [MenuController::class, 'editRecipe'])->name('menu.recipe.edit');
+                Route::put('menu/{product}/recipe', [MenuController::class, 'updateRecipe'])->name('menu.recipe.update');
+                Route::resource('modifier-groups', ModifierGroupController::class)->only(['index', 'store', 'update', 'destroy']);
+            });
         });
 
         Route::resource('registers', CashRegisterController::class)->only(['index', 'store', 'update'])->middleware('can:registers.manage');
@@ -381,6 +424,8 @@ Route::middleware([
         Route::middleware('can:settings.manage')->group(function () {
             Route::get('settings/company', [CompanySettingsController::class, 'edit'])->name('settings.company.edit');
             Route::post('settings/company', [CompanySettingsController::class, 'update'])->name('settings.company.update');
+            Route::get('settings/business-type', [BusinessTypeController::class, 'edit'])->name('settings.business-type.edit');
+            Route::put('settings/business-type', [BusinessTypeController::class, 'update'])->name('settings.business-type.update');
             Route::post('setup-checklist/dismiss', SetupChecklistController::class)->name('setup-checklist.dismiss');
         });
 

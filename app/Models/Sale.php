@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
 /**
  * A sales invoice. Money columns are maintained by App\Services\SaleService; do not edit them directly.
  *
- * total = subtotal - discount_total + delivery_fee + surcharge
+ * total = subtotal - discount_total + delivery_fee + surcharge + service_charge
  * amount_due = total - withholding_tax
  * balance = amount_due - returned_total - amount_paid
  *
@@ -43,6 +43,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $discount_approved_by
  * @property string $delivery_fee
  * @property string $surcharge
+ * @property string $service_charge
+ * @property int|null $dining_order_id the restaurant order this sale paid for
  * @property string $total
  * @property string $withholding_tax
  * @property string $amount_due
@@ -63,7 +65,7 @@ use Illuminate\Support\Carbon;
     'number', 'client_uuid', 'customer_id', 'warehouse_id', 'register_session_id', 'quotation_id', 'user_id', 'agent_id', 'sold_at', 'status',
     'reference_number', 'subtotal', 'discount_total', 'order_discount_type', 'order_discount_value', 'discount_approved_by',
     'delivery_fee', 'surcharge', 'total', 'withholding_tax', 'amount_due', 'returned_total', 'amount_paid', 'balance',
-    'payment_status', 'cash_tendered', 'change_given', 'due_date', 'notes', 'voided_at', 'void_reason',
+    'service_charge', 'dining_order_id', 'payment_status', 'cash_tendered', 'change_given', 'due_date', 'notes', 'voided_at', 'void_reason',
 ])]
 class Sale extends Model
 {
@@ -85,6 +87,7 @@ class Sale extends Model
             'order_discount_value' => 'decimal:2',
             'delivery_fee' => 'decimal:2',
             'surcharge' => 'decimal:2',
+            'service_charge' => 'decimal:2',
             'total' => 'decimal:2',
             'withholding_tax' => 'decimal:2',
             'amount_due' => 'decimal:2',
@@ -145,6 +148,14 @@ class Sale extends Model
     public function quotation(): BelongsTo
     {
         return $this->belongsTo(Quotation::class);
+    }
+
+    /**
+     * @return BelongsTo<DiningOrder, $this>
+     */
+    public function diningOrder(): BelongsTo
+    {
+        return $this->belongsTo(DiningOrder::class);
     }
 
     /**

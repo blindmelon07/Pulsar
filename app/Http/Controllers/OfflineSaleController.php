@@ -32,6 +32,7 @@ class OfflineSaleController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->with(['unit:id,abbreviation', 'units.unit:id,abbreviation'])
+            ->withExists('recipeItems')
             ->when($warehouseId, fn (Builder $query, int $warehouseId) => $query->withSum(
                 ['stocks as on_hand' => fn (Builder $query) => $query->where('warehouse_id', $warehouseId)],
                 'quantity',
@@ -48,7 +49,7 @@ class OfflineSaleController extends Controller
                 'name' => $product->name,
                 'price' => $product->price,
                 'unit' => $product->unit->abbreviation,
-                'on_hand' => $warehouseId ? (float) $product->getAttribute('on_hand') : null,
+                'on_hand' => $warehouseId && $product->track_stock && ! $product->getAttribute('recipe_items_exists') ? (float) $product->getAttribute('on_hand') : null,
                 'units' => $product->units->map(fn (ProductUnit $unit): array => [
                     'id' => $unit->id,
                     'unit' => $unit->unit->abbreviation,

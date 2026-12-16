@@ -50,6 +50,12 @@ import {
     History,
     Settings,
     CreditCard,
+    Armchair,
+    BookOpen,
+    ChefHat,
+    ListPlus,
+    Store,
+    Utensils,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -100,6 +106,12 @@ import { index as leavesIndex } from '@/routes/leaves';
 import { index as payrollIndex } from '@/routes/payroll-runs';
 import { index as employeeLoansIndex } from '@/routes/employee-loans';
 import { edit as companySettingsEdit } from '@/routes/settings/company';
+import { edit as businessTypeEdit } from '@/routes/settings/business-type';
+import { index as diningTablesIndex } from '@/routes/dining-tables';
+import { index as kitchenIndex } from '@/routes/kitchen';
+import { index as menuIndex } from '@/routes/menu';
+import { index as modifierGroupsIndex } from '@/routes/modifier-groups';
+import { index as ordersIndex } from '@/routes/orders';
 import { index as taxCertificatesIndex } from '@/routes/tax-certificates';
 import { index as governmentRemittancesIndex } from '@/routes/government-remittances';
 import { show as timeClock } from '@/routes/time-clock';
@@ -119,7 +131,7 @@ type NavItem = {
     module?: string;
 };
 
-type NavSection = { title: string; items: NavItem[] };
+type NavSection = { title: string; items: NavItem[]; restaurant?: boolean };
 
 const sections: NavSection[] = [
     {
@@ -141,6 +153,42 @@ const sections: NavSection[] = [
                 href: timeClock.url(),
                 icon: ClockArrowUp,
                 permission: 'attendance.clock',
+            },
+        ],
+    },
+    {
+        title: 'Restaurant',
+        restaurant: true,
+        items: [
+            {
+                label: 'Tables & orders',
+                href: ordersIndex.url(),
+                icon: Utensils,
+                permission: 'orders.take',
+            },
+            {
+                label: 'Kitchen & bar',
+                href: kitchenIndex.url(),
+                icon: ChefHat,
+                permission: 'kitchen.use',
+            },
+            {
+                label: 'Menu & recipes',
+                href: menuIndex.url(),
+                icon: BookOpen,
+                permission: 'products.manage',
+            },
+            {
+                label: 'Modifiers',
+                href: modifierGroupsIndex.url(),
+                icon: ListPlus,
+                permission: 'products.manage',
+            },
+            {
+                label: 'Table setup',
+                href: diningTablesIndex.url(),
+                icon: Armchair,
+                permission: 'registers.manage',
             },
         ],
     },
@@ -453,6 +501,12 @@ const sections: NavSection[] = [
                 permission: 'settings.manage',
             },
             {
+                label: 'Business type',
+                href: businessTypeEdit.url(),
+                icon: Store,
+                permission: 'settings.manage',
+            },
+            {
                 label: 'Billing',
                 href: billingIndex.url(),
                 icon: CreditCard,
@@ -470,12 +524,13 @@ function isActive(currentUrl: string, href: string): boolean {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const page = usePage();
-    const { auth, name } = page.props;
+    const { auth, name, restaurant } = page.props;
     const can = useCan();
     const hasModule = useModule();
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const visibleSections = sections
+        .filter((section) => !section.restaurant || restaurant)
         .map((section) => ({
             ...section,
             items: section.items.filter(

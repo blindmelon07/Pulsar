@@ -18,7 +18,7 @@ export function fromCents(cents: number): number {
     return cents / 100;
 }
 
-function discountAmount(
+export function discountAmount(
     type: DiscountTypeValue | '',
     value: string,
     base: number,

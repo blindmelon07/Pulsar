@@ -20,6 +20,8 @@ enum Permission: string
     case StockAdjust = 'stock.adjust';
     case PosUse = 'pos.use';
     case RegistersManage = 'registers.manage';
+    case OrdersTake = 'orders.take';
+    case KitchenUse = 'kitchen.use';
     case SalesView = 'sales.view';
     case SalesPayments = 'sales.payments';
     case SalesReturn = 'sales.return';
@@ -66,6 +68,8 @@ enum Permission: string
             self::StockAdjust => 'Adjust stock',
             self::PosUse => 'Use the POS, open and close own register session, request voids',
             self::RegistersManage => 'Manage registers and review all sessions',
+            self::OrdersTake => 'Restaurant: take table, tab and takeout orders',
+            self::KitchenUse => 'Restaurant: use the kitchen and bar screens',
             self::SalesView => 'View sales',
             self::SalesPayments => 'Record payments on sales',
             self::SalesReturn => 'Process returns and refunds',
@@ -102,6 +106,7 @@ enum Permission: string
     {
         return match ($this) {
             self::PosUse, self::RegistersManage => 'POS',
+            self::OrdersTake, self::KitchenUse => 'Restaurant',
             self::SalesView, self::SalesPayments, self::SalesReturn, self::SalesVoidApprove, self::SalesDateApprove, self::SalesDiscountOverride => 'Sales',
             self::FleetManage, self::TripsManage, self::DeliveriesManage, self::FieldUse, self::RemittancesManage => 'Distribution',
             self::TransfersManage, self::CountsManage, self::CountsApprove => 'Stock',

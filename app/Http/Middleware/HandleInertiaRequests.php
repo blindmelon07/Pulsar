@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\RestaurantSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -54,6 +55,7 @@ class HandleInertiaRequests extends Middleware
             'modules' => $tenant instanceof Tenant
                 ? fn (): array => array_map(fn (Module $module): string => $module->value, $tenant->currentPlan()->modules())
                 : [],
+            'restaurant' => $tenant instanceof Tenant && $user instanceof User ? fn (): bool => app(RestaurantSettings::class)->isRestaurant() : false,
             'superAdmin' => $inTenant ? null : fn (): ?array => Auth::guard('super_admin')->user()?->only(['id', 'name', 'email']),
             'auth' => [
                 'user' => $user instanceof User ? $user->only(['id', 'name', 'email']) : null,

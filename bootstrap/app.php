@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureRestaurantMode;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        $middleware->alias(['restaurant' => EnsureRestaurantMode::class]);
 
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
 

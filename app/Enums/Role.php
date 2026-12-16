@@ -26,7 +26,7 @@ enum Role: string
             )),
             self::Cashier => [
                 Permission::ProductsView, Permission::CustomersView, Permission::CustomersManage, Permission::StockView,
-                Permission::PosUse, Permission::SalesView, Permission::SalesPayments, Permission::RemittancesManage,
+                Permission::PosUse, Permission::OrdersTake, Permission::KitchenUse, Permission::SalesView, Permission::SalesPayments, Permission::RemittancesManage,
                 Permission::AttendanceClock,
             ],
             self::Warehouse => [

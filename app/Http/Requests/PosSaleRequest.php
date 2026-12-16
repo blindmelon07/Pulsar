@@ -44,11 +44,11 @@ class PosSaleRequest extends FormRequest
     }
 
     /**
-     * The validated sale in the shape SaleService::create() expects.
+     * Who the sale is for, how it was paid and any manager approval.
      *
-     * @return array{customer_id: int|null, reference_number: string|null, notes: string|null, items: list<CartItem>, payments: list<TenderedPayment>, override: Override|null, order_discount_type: string|null, order_discount_value: string|null, delivery_fee: string|null, surcharge: string|null, withholding_tax: string|null}
+     * @return array{customer_id: int|null, reference_number: string|null, notes: string|null, payments: list<TenderedPayment>, override: Override|null}
      */
-    public function saleData(): array
+    public function tenderData(): array
     {
         $payments = [];
 
@@ -62,16 +62,28 @@ class PosSaleRequest extends FormRequest
         }
 
         return [
-            ...$this->cartAdjustments(),
             'customer_id' => $this->filled('customer_id') ? $this->integer('customer_id') : null,
             'reference_number' => $this->optionalString('reference_number'),
             'notes' => $this->optionalString('notes'),
-            'items' => $this->cartItems(),
             'payments' => $payments,
             'override' => $this->filled('override') ? [
                 'email' => $this->optionalString('override.email'),
                 'password' => $this->optionalString('override.password'),
             ] : null,
+        ];
+    }
+
+    /**
+     * The validated sale in the shape SaleService::create() expects.
+     *
+     * @return array{customer_id: int|null, reference_number: string|null, notes: string|null, items: list<CartItem>, payments: list<TenderedPayment>, override: Override|null, order_discount_type: string|null, order_discount_value: string|null, delivery_fee: string|null, surcharge: string|null, withholding_tax: string|null}
+     */
+    public function saleData(): array
+    {
+        return [
+            ...$this->cartAdjustments(),
+            ...$this->tenderData(),
+            'items' => $this->cartItems(),
             'surcharge' => $this->optionalString('surcharge'),
             'withholding_tax' => $this->optionalString('withholding_tax'),
         ];

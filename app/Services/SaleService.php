@@ -10,6 +10,7 @@ use App\Enums\StockMovementType;
 use App\Enums\VoidRequestStatus;
 use App\Exceptions\InsufficientStockException;
 use App\Models\Customer;
+use App\Models\DiningOrder;
 use App\Models\Payment;
 use App\Models\Quotation;
 use App\Models\RegisterSession;
@@ -43,6 +44,7 @@ class SaleService
         private StockLedger $ledger,
         private DocumentNumber $numbers,
         private RegisterSessionService $sessions,
+        private RecipeService $recipes,
     ) {}
 
     /**
@@ -62,6 +64,33 @@ class SaleService
     {
         $cart = $this->pricing->price($data['items'], $data, trustItemPrices: $quotation !== null);
         $approver = $quotation === null ? $this->discountApprover($cart, $cashier, $data['override'] ?? null) : null;
+
+        return $this->post($cart, $data, $cashier, $warehouse, $session, $approver, $quotation);
+    }
+
+    /**
+     * Ring up items of a restaurant order at the prices they were ordered at.
+     *
+     * The food and drinks are already out, so stock may go below zero rather than block the payment.
+     *
+     * @param  PricedCart  $cart
+     * @param  array{customer_id?: int|null, reference_number?: string|null, notes?: string|null, payments?: list<TenderedPayment>, override?: Override|null}  $data
+     *
+     * @throws ValidationException
+     */
+    public function createForOrder(DiningOrder $order, array $cart, array $data, User $cashier, RegisterSession $session): Sale
+    {
+        $approver = $this->discountApprover($cart, $cashier, $data['override'] ?? null);
+
+        return $this->post($cart, $data, $cashier, $session->register->warehouse, $session, $approver, order: $order);
+    }
+
+    /**
+     * @param  PricedCart  $cart
+     * @param  array{client_uuid?: string|null, sold_at?: string|null, customer_id?: int|null, agent_id?: int|null, reference_number?: string|null, notes?: string|null, payments?: list<TenderedPayment>}  $data
+     */
+    private function post(array $cart, array $data, User $cashier, Warehouse $warehouse, ?RegisterSession $session, ?User $approver, ?Quotation $quotation = null, ?DiningOrder $order = null): Sale
+    {
         $customer = isset($data['customer_id']) ? Customer::query()->find($data['customer_id']) : null;
         $isOffline = ! empty($data['client_uuid']);
 
@@ -69,7 +98,7 @@ class SaleService
             throw ValidationException::withMessages(['items' => 'Add at least one item.']);
         }
 
-        return DB::transaction(function () use ($data, $cart, $cashier, $warehouse, $session, $quotation, $customer, $approver, $isOffline): Sale {
+        return DB::transaction(function () use ($data, $cart, $cashier, $warehouse, $session, $quotation, $order, $customer, $approver, $isOffline): Sale {
             $priorPayments = $quotation ? $this->sumCents($quotation->payments()->pluck('amount')->all()) : 0;
             $tender = $this->splitTender($data['payments'] ?? [], $cart['amount_due'] - $priorPayments);
             $paid = $priorPayments + $tender['applied'];
@@ -86,6 +115,7 @@ class SaleService
                 'warehouse_id' => $warehouse->id,
                 'register_session_id' => $session?->id,
                 'quotation_id' => $quotation?->id,
+                'dining_order_id' => $order?->id,
                 'user_id' => $cashier->id,
                 'agent_id' => $data['agent_id'] ?? null,
                 'sold_at' => $isOffline && ! empty($data['sold_at']) ? $data['sold_at'] : now(),
@@ -98,6 +128,7 @@ class SaleService
                 'discount_approved_by' => $approver?->id,
                 'delivery_fee' => Money::fromCents($cart['delivery_fee']),
                 'surcharge' => Money::fromCents($cart['surcharge']),
+                'service_charge' => Money::fromCents($cart['service_charge']),
                 'total' => Money::fromCents($cart['total']),
                 'withholding_tax' => Money::fromCents($cart['withholding_tax']),
                 'amount_due' => Money::fromCents($cart['amount_due']),
@@ -110,8 +141,14 @@ class SaleService
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            $ingredients = $this->recipes->ingredientsFor($cart['lines']);
+
             foreach ($cart['lines'] as $index => $line) {
-                $sale->items()->create([
+                $hasRecipe = $line['product']->recipeItems->isNotEmpty();
+                $deductsStock = ! $hasRecipe && $line['product']->track_stock;
+                $ingredientCost = (int) round($this->recipes->costCents($ingredients[$index]) / (float) $line['quantity']);
+
+                $saleItem = $sale->items()->create([
                     'product_id' => $line['product']->id,
                     'product_unit_id' => $line['product_unit_id'],
                     'unit_name' => $line['unit_name'],
@@ -119,15 +156,27 @@ class SaleService
                     'quantity' => $line['quantity'],
                     'base_quantity' => $line['base_quantity'],
                     'unit_price' => Money::fromCents($line['unit_price']),
-                    'unit_cost' => Money::fromCents($line['unit_cost']),
+                    'unit_cost' => Money::fromCents(($hasRecipe ? 0 : $line['unit_cost']) + $ingredientCost),
                     'discount_type' => $line['discount_type'],
                     'discount_value' => Money::fromCents($line['discount_value']),
                     'discount_amount' => Money::fromCents($line['discount_amount']),
                     'line_total' => Money::fromCents($line['line_total']),
+                    'modifiers' => ($line['modifiers'] ?? []) === [] ? null : $line['modifiers'],
+                    'notes' => $line['notes'] ?? null,
+                    'deducts_stock' => $deductsStock,
                 ]);
 
+                $allowNegative = $isOffline || $order !== null;
+
                 try {
-                    $this->ledger->record($warehouse, $line['product'], StockMovementType::Sale, $line['base_quantity'], "Sale {$sale->number}", $cashier, $sale, Money::fromCents((int) round($line['unit_cost'] / (float) $line['conversion_factor'])), allowNegative: $isOffline);
+                    if ($deductsStock) {
+                        $this->ledger->record($warehouse, $line['product'], StockMovementType::Sale, $line['base_quantity'], "Sale {$sale->number}", $cashier, $sale, Money::fromCents((int) round($line['unit_cost'] / (float) $line['conversion_factor'])), allowNegative: $allowNegative);
+                    }
+
+                    foreach ($ingredients[$index] as $ingredient) {
+                        $saleItem->ingredients()->create(['product_id' => $ingredient['product']->id, 'quantity' => $ingredient['quantity'], 'unit_cost' => $ingredient['product']->cost]);
+                        $this->ledger->record($warehouse, $ingredient['product'], StockMovementType::Sale, $ingredient['quantity'], "Sale {$sale->number}: {$line['product']->name}", $cashier, $sale, $ingredient['product']->cost, allowNegative: $allowNegative);
+                    }
                 } catch (InsufficientStockException $exception) {
                     throw ValidationException::withMessages(["items.{$index}.quantity" => $exception->getMessage()]);
                 }
@@ -177,6 +226,7 @@ class SaleService
 
     /**
      * Take items back: stock returns to the sale's warehouse and the value is refunded or credited.
+     * Items made from a recipe are refunded only; their ingredients were already used.
      *
      * Each line is refunded at what the customer actually paid for it, so line and order discounts are honoured.
      *
@@ -271,11 +321,19 @@ class SaleService
         $session = $this->sessions->currentFor($approver);
 
         return DB::transaction(function () use ($request, $approver, $notes, $sale, $session): Sale {
-            foreach ($sale->items()->with('product')->get() as $item) {
-                $remaining = ((float) $item->quantity - (float) $item->returned_quantity) * (float) $item->conversion_factor;
+            foreach ($sale->items()->with(['product', 'ingredients.product'])->get() as $item) {
+                $remaining = $item->returnableQuantity() * (float) $item->conversion_factor;
 
-                if ($remaining > 0) {
+                if ($remaining > 0 && $item->deducts_stock) {
                     $this->ledger->record($sale->warehouse, $item->product, StockMovementType::SaleReturn, $remaining, "Void of {$sale->number}", $approver, $sale);
+                }
+
+                foreach ($item->ingredients as $ingredient) {
+                    $quantity = round((float) $ingredient->quantity * $item->returnableQuantity() / (float) $item->quantity, 3);
+
+                    if ($quantity > 0) {
+                        $this->ledger->record($sale->warehouse, $ingredient->product, StockMovementType::SaleReturn, $quantity, "Void of {$sale->number}: {$item->product->name}", $approver, $sale);
+                    }
                 }
             }
 
@@ -376,7 +434,10 @@ class SaleService
                 'amount' => Money::fromCents($line['amount']),
             ]);
             $saleItem->update(['returned_quantity' => number_format((float) $saleItem->returned_quantity + $line['quantity'], 3, '.', '')]);
-            $this->ledger->record($sale->warehouse, $saleItem->product, StockMovementType::SaleReturn, $line['quantity'] * (float) $saleItem->conversion_factor, "Return {$return->number} for {$sale->number}", $user, $return);
+
+            if ($saleItem->deducts_stock) {
+                $this->ledger->record($sale->warehouse, $saleItem->product, StockMovementType::SaleReturn, $line['quantity'] * (float) $saleItem->conversion_factor, "Return {$return->number} for {$sale->number}", $user, $return);
+            }
         }
 
         foreach ($rows as $row) {

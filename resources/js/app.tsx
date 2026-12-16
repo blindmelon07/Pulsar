@@ -6,7 +6,14 @@ import { registerServiceWorker } from '@/lib/install-app';
 const appName = import.meta.env.VITE_APP_NAME || 'Pulsar POS';
 
 /** Pages that render full-screen without the sidebar. */
-const standalonePages = ['auth/', 'central/', 'pos/', 'print/', 'field/'];
+const standalonePages = [
+    'auth/',
+    'central/',
+    'pos/',
+    'print/',
+    'field/',
+    'kitchen/',
+];
 
 registerServiceWorker();
 

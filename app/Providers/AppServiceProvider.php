@@ -13,6 +13,8 @@ use App\Models\Customer;
 use App\Models\DateChangeRequest;
 use App\Models\Delivery;
 use App\Models\DeliveryRoute;
+use App\Models\DiningOrder;
+use App\Models\DiningTable;
 use App\Models\Employee;
 use App\Models\EmployeeLoan;
 use App\Models\EmployeeLoanPayment;
@@ -24,6 +26,8 @@ use App\Models\GovernmentRemittance;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\MaintenanceSchedule;
+use App\Models\ModifierGroup;
+use App\Models\ModifierOption;
 use App\Models\Payment;
 use App\Models\PayrollRun;
 use App\Models\PayslipAdjustment;
@@ -31,6 +35,7 @@ use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
+use App\Models\RecipeItem;
 use App\Models\RegisterCashMovement;
 use App\Models\RegisterSession;
 use App\Models\RegisterSessionCorrection;
@@ -171,6 +176,11 @@ class AppServiceProvider extends ServiceProvider
             'employee_loan' => EmployeeLoan::class,
             'employee_loan_payment' => EmployeeLoanPayment::class,
             'government_remittance' => GovernmentRemittance::class,
+            'recipe_item' => RecipeItem::class,
+            'modifier_group' => ModifierGroup::class,
+            'modifier_option' => ModifierOption::class,
+            'dining_table' => DiningTable::class,
+            'dining_order' => DiningOrder::class,
             'setting' => Setting::class,
             'role' => SpatieRole::class,
         ]);

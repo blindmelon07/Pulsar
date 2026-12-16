@@ -62,6 +62,7 @@ return [
         'stock_count' => ['prefix' => 'SC-', 'padding' => 6],
         'remittance' => ['prefix' => 'RM-', 'padding' => 6],
         'payroll_run' => ['prefix' => 'PR-', 'padding' => 6],
+        'dining_order' => ['prefix' => 'ORD-', 'padding' => 6],
         'employee_loan' => ['prefix' => 'LN-', 'padding' => 6],
     ],
 

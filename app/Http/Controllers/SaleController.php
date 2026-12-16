@@ -108,6 +108,7 @@ class SaleController extends Controller
             'returns.exchangeSale:id,number',
             'exchangeReturn.sale:id,number',
             'deliveries.trip:id,number',
+            'diningOrder.diningTable:id,name',
         ]);
 
         return Inertia::render('sales/show', [
@@ -123,6 +124,8 @@ class SaleController extends Controller
                 'unit_price' => $item->unit_price,
                 'discount_amount' => $item->discount_amount,
                 'line_total' => $item->line_total,
+                'modifiers' => array_column($item->modifiers ?? [], 'name'),
+                'notes' => $item->notes,
             ]),
             'payments' => $sale->payments->sortBy('paid_at')->values()->map(fn (Payment $payment): array => [
                 'id' => $payment->id,
@@ -203,7 +206,7 @@ class SaleController extends Controller
 
     public function receipt(Sale $sale): Response
     {
-        $sale->load(['customer', 'cashier:id,name', 'items.product:id,name', 'payments']);
+        $sale->load(['customer', 'cashier:id,name', 'items.product:id,name', 'payments', 'diningOrder.diningTable:id,name']);
 
         return Inertia::render('print/receipt', [
             'sale' => $this->presentSale($sale),
@@ -214,6 +217,8 @@ class SaleController extends Controller
                 'unit_price' => $item->unit_price,
                 'discount_amount' => $item->discount_amount,
                 'line_total' => $item->line_total,
+                'modifiers' => array_column($item->modifiers ?? [], 'name'),
+                'notes' => $item->notes,
             ]),
             'payments' => $sale->payments->map(fn (Payment $payment): array => [
                 'method' => $payment->method->label(),
@@ -246,6 +251,8 @@ class SaleController extends Controller
             'discount_total' => $sale->discount_total,
             'delivery_fee' => $sale->delivery_fee,
             'surcharge' => $sale->surcharge,
+            'service_charge' => $sale->service_charge,
+            'dining_order' => $sale->diningOrder?->title(),
             'total' => $sale->total,
             'withholding_tax' => $sale->withholding_tax,
             'amount_due' => $sale->amount_due,

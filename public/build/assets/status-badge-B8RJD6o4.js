@@ -1,1 +1,0 @@
-import{n as e,t}from"./jsx-runtime-BFVzliLT.js";import{t as n}from"./badge-CiyUjkcp.js";var r=e(),i=t(),a={trialing:`blue`,active:`green`,grace:`amber`,read_only:`red`,suspended:`red`};function o(e){let t=(0,r.c)(3),{status:o,label:s}=e,c=a[o]??`gray`,l;return t[0]!==s||t[1]!==c?(l=(0,i.jsx)(n,{tone:c,children:s}),t[0]=s,t[1]=c,t[2]=l):l=t[2],l}export{o as t};

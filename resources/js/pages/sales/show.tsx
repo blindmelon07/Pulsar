@@ -61,6 +61,8 @@ type Sale = {
     discount_total: string;
     delivery_fee: string;
     surcharge: string;
+    service_charge: string;
+    dining_order: string | null;
     total: string;
     withholding_tax: string;
     amount_due: string;
@@ -82,6 +84,7 @@ type Item = {
     unit_name: string;
     quantity: number;
     returned_quantity: number;
+    modifiers: string[];
     returnable_quantity: number;
     unit_price: string;
     discount_amount: string;
@@ -616,7 +619,7 @@ export default function SaleShow({
         <>
             <PageHeader
                 title={`Sale ${sale.number}`}
-                description={`${formatDateTime(sale.sold_at)} · ${sale.cashier}${sale.warehouse ? ` · ${sale.warehouse}` : ''}`}
+                description={`${formatDateTime(sale.sold_at)} · ${sale.cashier}${sale.warehouse ? ` · ${sale.warehouse}` : ''}${sale.dining_order ? ` · ${sale.dining_order}` : ''}`}
                 backHref={index.url()}
                 actions={
                     <>
@@ -738,6 +741,8 @@ export default function SaleShow({
                                             </span>
                                             <p className="text-xs text-slate-500">
                                                 {item.sku}
+                                                {item.modifiers.length > 0 &&
+                                                    ` · ${item.modifiers.join(', ')}`}
                                                 {item.returned_quantity > 0 && (
                                                     <span className="ml-2 text-amber-700">
                                                         {formatQuantity(
@@ -891,6 +896,10 @@ export default function SaleShow({
                                 value={sale.delivery_fee}
                             />
                             <Line label="Surcharge" value={sale.surcharge} />
+                            <Line
+                                label="Service charge"
+                                value={sale.service_charge}
+                            />
                             <Line
                                 label="Withholding tax"
                                 value={sale.withholding_tax}

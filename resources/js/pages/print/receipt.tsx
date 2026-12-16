@@ -1,8 +1,6 @@
 import type { Company } from '@/components/company';
 import { CompanyLogo } from '@/components/company';
-import { Head } from '@inertiajs/react';
-import { Printer } from 'lucide-react';
-import { useEffect } from 'react';
+import { ReceiptPaper } from '@/components/receipt-paper';
 import { formatDateTime, formatMoney, formatQuantity } from '@/lib/format';
 
 type ReceiptSale = {
@@ -20,6 +18,8 @@ type ReceiptSale = {
     discount_total: string;
     delivery_fee: string;
     surcharge: string;
+    service_charge: string;
+    dining_order: string | null;
     total: string;
     withholding_tax: string;
     amount_due: string;
@@ -36,6 +36,7 @@ type ReceiptItem = {
     unit_price: string;
     discount_amount: string;
     line_total: string;
+    modifiers: string[];
 };
 
 function Row({
@@ -82,18 +83,8 @@ export default function Receipt({
     payments: { method: string; amount: string; reference: string | null }[];
     company: Company;
 }) {
-    useEffect(() => {
-        const timer = setTimeout(() => window.print(), 400);
-
-        return () => clearTimeout(timer);
-    }, []);
-
     return (
-        <div className="min-h-screen bg-slate-100 py-6 print:bg-white print:py-0">
-            <Head title={`Receipt ${sale.number}`} />
-            <style>
-                {'@media print { @page { size: 80mm auto; margin: 4mm; } }'}
-            </style>
+        <ReceiptPaper title={`Receipt ${sale.number}`}>
             <div className="mx-auto w-[80mm] bg-white p-4 font-mono text-[11px] leading-snug text-black shadow print:shadow-none">
                 <div className="text-center">
                     <CompanyLogo
@@ -113,6 +104,7 @@ export default function Receipt({
 
                 <div className="my-2 border-t border-dashed border-black" />
                 <p>Cashier: {sale.cashier}</p>
+                {sale.dining_order && <p>Order: {sale.dining_order}</p>}
                 {sale.customer && (
                     <>
                         <p>Customer: {sale.customer.name}</p>
@@ -128,6 +120,9 @@ export default function Receipt({
                 {items.map((item, index) => (
                     <div key={index} className="mb-1">
                         <p>{item.name}</p>
+                        {item.modifiers.length > 0 && (
+                            <p className="pl-2">{item.modifiers.join(', ')}</p>
+                        )}
                         <div className="flex justify-between">
                             <span>
                                 {formatQuantity(item.quantity)} {item.unit_name}{' '}
@@ -148,6 +143,7 @@ export default function Receipt({
                 <Row label="Discount" value={sale.discount_total} negative />
                 <Row label="Delivery" value={sale.delivery_fee} />
                 <Row label="Surcharge" value={sale.surcharge} />
+                <Row label="Service charge" value={sale.service_charge} />
                 <Row label="TOTAL" value={sale.total} bold />
                 <Row
                     label="Withholding tax"
@@ -186,16 +182,6 @@ export default function Receipt({
                 <div className="my-2 border-t border-dashed border-black" />
                 <p className="text-center">Thank you!</p>
             </div>
-            <div className="mt-4 text-center print:hidden">
-                <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"
-                >
-                    <Printer className="size-4" />
-                    Print again
-                </button>
-            </div>
-        </div>
+        </ReceiptPaper>
     );
 }

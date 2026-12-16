@@ -17,6 +17,7 @@ declare module '@inertiajs/core' {
             tenant: { id: string; name: string } | null;
             subscription: Subscription | null;
             modules: string[];
+            restaurant: boolean;
             superAdmin: { id: number; name: string; email: string } | null;
             [key: string]: unknown;
         };

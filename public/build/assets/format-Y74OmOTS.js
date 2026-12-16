@@ -1,1 +1,0 @@
-var e=new Intl.NumberFormat(`en-PH`,{style:`currency`,currency:`PHP`}),t=new Intl.NumberFormat(`en-PH`,{maximumFractionDigits:3}),n=new Intl.DateTimeFormat(`en-PH`,{dateStyle:`medium`,timeStyle:`short`});function r(t){return e.format(Number(t??0))}function i(e){return t.format(Number(e??0))}function a(e){return e?n.format(new Date(e)):``}export{r as n,i as r,a as t};

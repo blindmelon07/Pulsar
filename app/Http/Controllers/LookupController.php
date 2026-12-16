@@ -34,6 +34,7 @@ class LookupController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->with(['unit:id,abbreviation', 'units.unit:id,abbreviation'])
+            ->withExists('recipeItems')
             ->when($warehouseId, fn (Builder $query, int $warehouseId) => $query->withSum(
                 ['stocks as on_hand' => fn (Builder $query) => $query->where('warehouse_id', $warehouseId)],
                 'quantity',
@@ -53,7 +54,7 @@ class LookupController extends Controller
             'name' => $product->name,
             'price' => $product->price,
             'unit' => $product->unit->abbreviation,
-            'on_hand' => $warehouseId ? (float) $product->getAttribute('on_hand') : null,
+            'on_hand' => $warehouseId && $product->track_stock && ! $product->getAttribute('recipe_items_exists') ? (float) $product->getAttribute('on_hand') : null,
             'exact_match' => $product->barcode === $search || $product->sku === $search || $product->id === $unitBarcodeProductId,
             'matched_unit_id' => $product->units->firstWhere('barcode', $search)?->id,
             'units' => $product->units->map(fn (ProductUnit $unit): array => [

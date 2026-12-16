@@ -142,7 +142,7 @@ class FinancialReports
         $otherIncome = (float) Sale::query()
             ->where('status', SaleStatus::Completed)
             ->whereBetween('sold_at', [$period->from, $period->to])
-            ->sum(DB::raw('delivery_fee + surcharge'));
+            ->sum(DB::raw('delivery_fee + surcharge + service_charge'));
 
         $expenses = [];
 

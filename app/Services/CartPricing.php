@@ -13,12 +13,12 @@ use Illuminate\Validation\ValidationException;
  *
  * Per line:  gross = unit price × qty, discount = flat amount or % of gross (capped at gross), line total = gross - discount.
  * Document:  subtotal = Σ gross; order discount applies to (subtotal - line discounts);
- *            total = subtotal - all discounts + delivery fee + surcharge; amount due = total - withholding tax.
+ *            total = subtotal - all discounts + delivery fee + surcharge + service charge; amount due = total - withholding tax.
  *
  * @phpstan-type CartItem array{product_id: int, product_unit_id?: int|null, quantity: string|int|float, discount_type?: string|null, discount_value?: string|int|float|null, unit_price?: string|int|float|null}
- * @phpstan-type PricedLine array{product: Product, product_unit_id: int|null, unit_name: string, conversion_factor: string, quantity: string, base_quantity: string, unit_price: int, unit_cost: int, discount_type: DiscountType|null, discount_value: int, discount_amount: int, line_total: int}
- * @phpstan-type Adjustments array{order_discount_type?: string|null, order_discount_value?: string|int|float|null, delivery_fee?: string|int|float|null, surcharge?: string|int|float|null, withholding_tax?: string|int|float|null}
- * @phpstan-type PricedCart array{lines: list<PricedLine>, subtotal: int, line_discounts: int, order_discount_type: DiscountType|null, order_discount_value: int, order_discount: int, discount_total: int, delivery_fee: int, surcharge: int, total: int, withholding_tax: int, amount_due: int}
+ * @phpstan-type PricedLine array{product: Product, product_unit_id: int|null, unit_name: string, conversion_factor: string, quantity: string, base_quantity: string, unit_price: int, unit_cost: int, discount_type: DiscountType|null, discount_value: int, discount_amount: int, line_total: int, modifiers?: list<array{option_id: int, group: string, name: string, price: string}>, notes?: string|null}
+ * @phpstan-type Adjustments array{order_discount_type?: string|null, order_discount_value?: string|int|float|null, delivery_fee?: string|int|float|null, surcharge?: string|int|float|null, withholding_tax?: string|int|float|null, service_charge_percent?: string|int|float|null}
+ * @phpstan-type PricedCart array{lines: list<PricedLine>, subtotal: int, line_discounts: int, order_discount_type: DiscountType|null, order_discount_value: int, order_discount: int, discount_total: int, delivery_fee: int, surcharge: int, service_charge: int, total: int, withholding_tax: int, amount_due: int}
  */
 class CartPricing
 {
@@ -49,6 +49,21 @@ class CartPricing
             $lines[] = $this->priceLine($index, $product, $item, $trustItemPrices);
         }
 
+        return $this->total($lines, $adjustments);
+    }
+
+    /**
+     * Add up lines that are already priced and apply the order-level adjustments.
+     * The service charge is a percent of the items after discounts.
+     *
+     * @param  list<PricedLine>  $lines
+     * @param  Adjustments  $adjustments
+     * @return PricedCart
+     *
+     * @throws ValidationException
+     */
+    public function total(array $lines, array $adjustments = []): array
+    {
         $subtotal = 0;
         $lineDiscounts = 0;
 
@@ -63,7 +78,9 @@ class CartPricing
 
         $deliveryFee = Money::toCents($adjustments['delivery_fee'] ?? 0);
         $surcharge = Money::toCents($adjustments['surcharge'] ?? 0);
-        $total = $subtotal - $lineDiscounts - $orderDiscount + $deliveryFee + $surcharge;
+        $netItems = $subtotal - $lineDiscounts - $orderDiscount;
+        $serviceCharge = (int) round($netItems * (float) ($adjustments['service_charge_percent'] ?? 0) / 100);
+        $total = $netItems + $deliveryFee + $surcharge + $serviceCharge;
         $withholding = Money::toCents($adjustments['withholding_tax'] ?? 0);
 
         if ($withholding > $total) {
@@ -80,6 +97,7 @@ class CartPricing
             'discount_total' => $lineDiscounts + $orderDiscount,
             'delivery_fee' => $deliveryFee,
             'surcharge' => $surcharge,
+            'service_charge' => $serviceCharge,
             'total' => $total,
             'withholding_tax' => $withholding,
             'amount_due' => $total - $withholding,

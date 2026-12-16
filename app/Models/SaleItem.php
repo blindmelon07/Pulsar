@@ -6,6 +6,7 @@ use App\Enums\DiscountType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,12 +27,16 @@ use Illuminate\Support\Carbon;
  * @property string $discount_amount
  * @property string $line_total
  * @property string $returned_quantity
+ * @property list<array{option_id: int, group: string, name: string, price: string}>|null $modifiers already included in unit_price
+ * @property string|null $notes
+ * @property bool $deducts_stock false when made from a recipe (see ingredients) or not stock-tracked
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable([
     'sale_id', 'product_id', 'product_unit_id', 'unit_name', 'conversion_factor', 'quantity', 'base_quantity',
     'unit_price', 'unit_cost', 'discount_type', 'discount_value', 'discount_amount', 'line_total', 'returned_quantity',
+    'modifiers', 'notes', 'deducts_stock',
 ])]
 class SaleItem extends Model
 {
@@ -53,6 +58,8 @@ class SaleItem extends Model
             'discount_amount' => 'decimal:2',
             'line_total' => 'decimal:2',
             'returned_quantity' => 'decimal:3',
+            'modifiers' => 'array',
+            'deducts_stock' => 'boolean',
         ];
     }
 
@@ -70,6 +77,14 @@ class SaleItem extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /**
+     * @return HasMany<SaleItemIngredient, $this>
+     */
+    public function ingredients(): HasMany
+    {
+        return $this->hasMany(SaleItemIngredient::class);
     }
 
     /**
